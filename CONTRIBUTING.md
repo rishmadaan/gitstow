@@ -92,6 +92,7 @@ match before publishing.
 - Check [open issues](https://github.com/rishmadaan/gitstow/issues) for things to pick up
 - Bug fixes and test coverage improvements are always welcome
 - For larger features, open an issue first to discuss the approach
+- Questions, ideas and things you built with gitstow go in [Discussions](https://github.com/rishmadaan/gitstow/discussions)
 
 ## Reporting Bugs
 

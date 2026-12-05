@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<!-- gitstow social preview: source of site/assets/social-preview.png, also uploaded as the GitHub repo social preview (Settings > General > Social preview). Screenshot it at exactly 1280x640 to regenerate. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: 'Bricolage Grotesque'; font-weight: 300 700; font-stretch: 75% 100%; src: url('assets/fonts/bricolage-grotesque-latin-var.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 400 700; src: url('assets/fonts/jetbrains-mono-latin-var.woff2') format('woff2'); }
+html, body { margin: 0; }
+body {
+  width: 1280px; height: 640px; overflow: hidden; box-sizing: border-box;
+  background: radial-gradient(ellipse 1100px 520px at 50% -120px, rgba(255,107,53,0.13), transparent 62%), #0b0c0e;
+  color: #bbc0c6; font-family: 'Bricolage Grotesque', sans-serif; -webkit-font-smoothing: antialiased;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  padding: 0 96px;
+}
+.ascii {
+  margin: 0 0 40px; font-family: 'JetBrains Mono', 'DejaVu Sans Mono', monospace;
+  font-size: 25px; line-height: 1.18; color: #ff6b35; text-shadow: 0 0 36px rgba(255,107,53,0.4);
+}
+.line {
+  margin: 0 0 44px; max-width: 1000px; color: #eceef1;
+  font-variation-settings: 'opsz' 96, 'wdth' 86, 'wght' 560; font-size: 44px; line-height: 1.18; letter-spacing: -0.02em;
+}
+.foot { display: flex; align-items: center; gap: 28px; font-family: 'JetBrains Mono', monospace; font-size: 22px; }
+.cmd { background: #121418; border: 1px solid #32363d; border-radius: 4px; padding: 12px 20px; color: #eceef1; }
+.cmd .p { color: #545962; margin-right: 12px; }
+.url { color: #787d85; }
+</style>
+</head>
+<body>
+<pre class="ascii" aria-label="gitstow">
+ ██████╗ ██╗████████╗███████╗████████╗ ██████╗ ██╗    ██╗
+██╔════╝ ██║╚══██╔══╝██╔════╝╚══██╔══╝██╔═══██╗██║    ██║
+██║  ███╗██║   ██║   ███████╗   ██║   ██║   ██║██║ █╗ ██║
+██║   ██║██║   ██║   ╚════██║   ██║   ██║   ██║██║███╗██║
+╚██████╔╝██║   ██║   ███████║   ██║   ╚██████╔╝╚███╔███╔╝
+ ╚═════╝ ╚═╝   ╚═╝   ╚══════╝   ╚═╝    ╚═════╝  ╚══╝╚══╝</pre>
+<p class="line">Keep every code project you learn from organized and up to date, for you and your AI agents.</p>
+<div class="foot"><span class="cmd"><span class="p">$</span>pipx install gitstow</span><span class="url">gitstow.com</span></div>
+</body>
+</html>

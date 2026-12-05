@@ -2,7 +2,7 @@
 
 A git repository library manager — clone, organize, and maintain collections of repos you learn from.
 
-**[gitstow.com](https://gitstow.com)** · [PyPI](https://pypi.org/project/gitstow/) · [Changelog](CHANGELOG.md)
+**[gitstow.com](https://gitstow.com)** · [PyPI](https://pypi.org/project/gitstow/) · [Changelog](CHANGELOG.md) · [Discussions](https://github.com/rishmadaan/gitstow/discussions)
 
 ![gitstow demo](demo.gif)
 
@@ -292,6 +292,8 @@ Flat workspaces skip the owner directory entirely — repos are just `workspace/
 **Workspace directory doesn't exist** — Run `gitstow doctor` to check workspace health. Create missing directories or update the path with `gitstow workspace add`.
 
 **`gitstow doctor`** — Run this first when something isn't working. It checks git installation, config files, and workspace integrity, and lists any repos.yaml entry it set aside because its key is not a safe folder path.
+
+**Still stuck, or have an idea?** Ask in [Discussions](https://github.com/rishmadaan/gitstow/discussions). Bugs go in [issues](https://github.com/rishmadaan/gitstow/issues).
 
 ## Development
 
