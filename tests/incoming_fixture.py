@@ -86,9 +86,8 @@ def from_template(name: str, build, tmp_path: Path, tmp_path_factory):
     shutil.copytree(root, tmp_path, symlinks=True, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.sample"))
     for path in [*tmp_path.rglob(".git/config"), *tmp_path.rglob(".git/FETCH_HEAD")]:
         stat, data = path.stat(), path.read_bytes()
-        if path.name == "config" and b"url = " not in data:
-            continue  # a repo with no remote
-        assert os.fsencode(root) in data, f"{path} may still point at the shared template {root}"
+        remotes = [line for line in data.splitlines() if path.name == "FETCH_HEAD" or b"url = " in line]
+        assert all(os.fsencode(root) in line for line in remotes), f"{path} may still point at the template {root}"
         path.write_bytes(data.replace(os.fsencode(root), os.fsencode(tmp_path)))
         os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))  # the page reads the last fetch's age from it
     return ids
