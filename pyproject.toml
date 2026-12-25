@@ -91,3 +91,4 @@ ignore = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src"]  # test this checkout's code, also from a git worktree
