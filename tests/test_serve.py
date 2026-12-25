@@ -2249,9 +2249,16 @@ class TestSingleRowFailureShown:
 
     def test_auto_refresh_pauses_while_an_error_is_shown(self, client, configured, workspace_dir,
                                                          monkeypatch):
+        import re
+
         self._seed(workspace_dir, monkeypatch)
         r = client.get("/")
-        assert '<tbody hx-get="/dashboard/rows"\n             hx-trigger="every 30s [!document.querySelector(\'tr:not([hidden]) .row-error\')]"' in r.text
+        trigger = re.search(r'<tbody hx-get="/dashboard/rows"\s+hx-trigger="([^"]+)"', r.text).group(1)
+        # Both triggers wait for a visible tab and for no error on screen: the 30s poll, and
+        # the one that catches up when the tab is shown again.
+        ready = "[!document.hidden && !document.querySelector('tr:not([hidden]) .row-error')]"
+        assert [t.strip() for t in trigger.split(",")] == [
+            f"every 30s {ready}", f"visibilitychange{ready} from:document"]
 
 
 def test_the_help_explains_every_remote_label_a_row_can_show(client, configured):

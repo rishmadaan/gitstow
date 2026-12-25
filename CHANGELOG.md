@@ -4,6 +4,12 @@ All notable changes to gitstow will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **The dashboard stops refreshing while its tab is hidden** — each refresh runs three or four git commands per tracked repo, and a tab left open in the background kept doing that every 30 seconds. It now waits until the tab is visible, and refreshes as soon as you come back to it.
+
 ## [0.10.0] - 2026-11-21
 
 ### Added
