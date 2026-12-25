@@ -56,20 +56,18 @@
        answer would wipe git's error, or show a finished Pull as not done. An action on a
        row cancels a refresh on its way, and none starts while an action runs. Counted here
        because htmx 1.9 can leave its .htmx-request class on a button for good (the ones
-       with hx-disabled-elt="this", when the answer swaps nothing). */
+       with hx-disabled-elt="this", when the answer swaps nothing), and htmx:afterRequest
+       never gets here once the row has been replaced. The request's own loadend always fires. */
     var running = 0;
-    function isRowAction(e) { return !!e.detail.requestConfig.elt.closest("tr[data-key]"); }
     document.body.addEventListener("htmx:beforeRequest", function (e) {
       var refresh = document.querySelector('tbody[hx-get="/dashboard/rows"]');
-      if (isRowAction(e)) {
+      if (e.detail.requestConfig.elt.closest("tr[data-key]")) {
         running++;
+        e.detail.xhr.addEventListener("loadend", function () { running--; });
         htmx.trigger(refresh, "htmx:abort");
       } else if (running && e.detail.requestConfig.elt === refresh) {
         e.preventDefault();
       }
-    });
-    document.body.addEventListener("htmx:afterRequest", function (e) {
-      if (isRowAction(e)) running--;
     });
 
     // Escape closes any open row-actions menu, regardless of focus location.
