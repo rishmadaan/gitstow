@@ -9,8 +9,6 @@ import importlib.metadata
 import json
 import subprocess
 import sys
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 import typer
@@ -60,6 +58,8 @@ def _detect_install_method() -> tuple[str, list[str]]:
 
 def _fetch_latest_version() -> str:
     """Query PyPI for the latest published version. Raises on error."""
+    import urllib.request  # slow to load, and only this command needs it
+
     req = urllib.request.Request(PYPI_URL, headers={"User-Agent": "gitstow-update"})
     with urllib.request.urlopen(req, timeout=5) as resp:
         data = json.load(resp)
@@ -95,6 +95,8 @@ def update(
 
     # --check: just fetch PyPI metadata and compare
     if check:
+        import urllib.error
+
         try:
             latest = _fetch_latest_version()
         except (urllib.error.URLError, TimeoutError, KeyError) as exc:

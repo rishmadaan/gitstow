@@ -10,7 +10,6 @@ connections at once and the server refusing some).
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, TypeVar
@@ -34,6 +33,8 @@ async def _run_in_executor(
     **kwargs,
 ) -> Any:
     """Run a blocking function in the default thread pool executor."""
+    import asyncio
+
     loop = asyncio.get_running_loop()
     return await loop.run_in_executor(None, lambda: func(*args, **kwargs))
 
@@ -53,6 +54,8 @@ async def run_parallel(
     Returns:
         List of TaskResult in the same order as input tasks.
     """
+    import asyncio
+
     semaphore = asyncio.Semaphore(max_concurrent)
 
     async def bounded_task(key: str, func: Callable) -> TaskResult:
@@ -87,4 +90,6 @@ def run_parallel_sync(
 
     Use this from non-async CLI code.
     """
+    import asyncio  # here, not at the top: every CLI command imports this module, few run it
+
     return asyncio.run(run_parallel(tasks, max_concurrent, on_progress))
