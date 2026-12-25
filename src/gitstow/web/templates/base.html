@@ -137,7 +137,7 @@ SPDX-License-Identifier: GPL-3.0-or-later #}
 
       // Footer LIVE dot — honest server-reachability indicator. Flips red/offline
       // the moment a request can't reach the server; restores on the next success.
-      // Note: the 30s auto-refresh means this can lag up to ~30s behind the server
+      // Note: the 30s auto-refresh means this can lag up to ~30s (longer in a hidden tab) behind the server
       // actually dying, since it only updates in response to an in-flight request.
       var liveDot = document.querySelector('footer .dot');
       var liveLabel = document.querySelector('footer .live-label');

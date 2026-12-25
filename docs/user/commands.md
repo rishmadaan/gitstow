@@ -620,7 +620,7 @@ Click a repo name, or a row's `↓ N incoming ›` chip, to open its page. Two t
 - Your `~/.gitstow/repos.yaml` registry (catches `gitstow add` from another terminal)
 - `git status` on each tracked repo (catches new local commits, branch switches, dirty files)
 
-It does **NOT** run `git fetch`. Ahead/behind counts won't update without a pull or manual fetch. It pauses while the tab is hidden (another tab in front, the window minimised) and catches up when you come back to it. It also pauses while a row on screen shows a Pull or Fetch error, so the message stays while that row is shown. Dismiss it with ×; if you filter that row out instead, refresh resumes and the next refresh clears it.
+It does **NOT** run `git fetch`. Ahead/behind counts won't update without a pull or manual fetch. It pauses while the tab is hidden (another tab in front, the window minimised) and refreshes when you come back to it, at most once every 30 seconds. It also pauses while a row's action is running and while a row on screen shows a Pull or Fetch error, so the message stays while that row is shown. Dismiss it with ×; if you filter that row out instead, refresh resumes and the next refresh clears it.
 
 ### `gitstow update`
 

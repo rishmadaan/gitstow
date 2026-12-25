@@ -2254,14 +2254,13 @@ class TestSingleRowFailureShown:
         self._seed(workspace_dir, monkeypatch)
         r = client.get("/")
         trigger = re.search(r'<tbody hx-get="/dashboard/rows"\s+hx-trigger="([^"]+)"', r.text).group(1)
-        # Both triggers wait for a visible tab and for no error on screen: the 30s poll, and
-        # the one that catches up when the tab is shown again.
-        ready = "[!document.hidden && !document.querySelector('tr:not([hidden]) .row-error')]"
-        assert [t.strip() for t in trigger.split(",")] == [
+        # Both triggers (the 30s poll, and the one for coming back to the tab) wait for a visible
+        # tab, no row action running and no error on screen.
+        ready = "[!document.hidden && !document.querySelector('tbody .htmx-request, tr:not([hidden]) .row-error')]"
+        assert re.split(r",\s*\n\s*", trigger) == [
             f"every 30s {ready}", f"visibilitychange{ready} from:document throttle:30s"]
-        # A refresh already on its way when a row's Pull starts or fails must not replace that row.
-        guard = re.search(r'<tbody[^>]*hx-on::before-swap="([^"]+)"', r.text).group(1)
-        assert "requestConfig.elt === this" in guard and ".htmx-request" in guard and ".row-error" in guard
+        # An action on a row cancels a refresh already on its way: its older answer would replace the result.
+        assert """hx-on::before-request="if (event.detail.elt !== this) htmx.trigger(this, 'htmx:abort')\"""" in r.text
 
 
 def test_the_help_explains_every_remote_label_a_row_can_show(client, configured):
