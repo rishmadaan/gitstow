@@ -2258,7 +2258,10 @@ class TestSingleRowFailureShown:
         # the one that catches up when the tab is shown again.
         ready = "[!document.hidden && !document.querySelector('tr:not([hidden]) .row-error')]"
         assert [t.strip() for t in trigger.split(",")] == [
-            f"every 30s {ready}", f"visibilitychange{ready} from:document"]
+            f"every 30s {ready}", f"visibilitychange{ready} from:document throttle:30s"]
+        # A refresh already on its way when a row's Pull starts or fails must not replace that row.
+        guard = re.search(r'<tbody[^>]*hx-on::before-swap="([^"]+)"', r.text).group(1)
+        assert "requestConfig.elt === this" in guard and ".htmx-request" in guard and ".row-error" in guard
 
 
 def test_the_help_explains_every_remote_label_a_row_can_show(client, configured):

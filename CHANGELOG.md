@@ -8,7 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
-- **The dashboard stops refreshing while its tab is hidden** — each refresh runs three or four git commands per tracked repo, and a tab left open in the background kept doing that every 30 seconds. It now waits until the tab is visible, and refreshes as soon as you come back to it.
+- **The dashboard stops refreshing while its tab is hidden** — each refresh runs three or four git commands per tracked repo, and a tab left open in the background kept doing that every 30 seconds. It now waits until the tab is visible, and catches up when you come back to it.
+
+### Fixed
+
+- **A refresh no longer wipes out a Pull or Fetch error** — when the 30-second refresh was already on its way as a row's Pull failed, its answer replaced the row and git's message with it. Such a refresh is now dropped, and the next one catches up.
 
 ## [0.10.0] - 2026-11-21
 
