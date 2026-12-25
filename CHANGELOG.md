@@ -4,6 +4,16 @@ All notable changes to gitstow will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **The dashboard stops refreshing while its tab is hidden** — each refresh runs three or four git commands per tracked repo, and a tab left open in the background kept doing that every 30 seconds. It now waits until the tab is visible, and refreshes when you come back to it, at most once every 30 seconds.
+
+### Fixed
+
+- **A background refresh no longer overwrites a row you just acted on** — when the 30-second refresh was already on its way as you pressed Pull, its older answer could replace the row's result: git's error message disappeared, or a pulled repo read "behind" again until the next refresh. Pressing anything on a row now cancels a refresh that is on its way.
+
 ## [0.10.0] - 2026-11-21
 
 ### Added

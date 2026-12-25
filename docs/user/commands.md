@@ -566,7 +566,7 @@ gitstow ui --tailscale         # also serve on this machine's Tailscale address
 ```
 
 **Features:**
-- Live status across every tracked repo (clean / local changes / local edits / behind / ahead / diverged / frozen), auto-refreshes every 30s
+- Live status across every tracked repo (clean / local changes / local edits / behind / ahead / diverged / frozen), auto-refreshes every 30s while the tab is visible
 - Click a repo name to open its repo page (Incoming and Local changes tabs, metadata, tags, freeze toggle, danger zone)
 - **What a pull would bring:** a behind or diverged row's `↓ N incoming ›` chip opens the repo page's Incoming tab — the incoming commits, every changed file with `+/−` counts, and each file's line-by-line diff — and its Pull takes exactly those commits (see below)
 - **Pull** on a row updates in place via HTMX; **Pull all** runs the parallel semaphore and shows a summary panel with failures
@@ -620,7 +620,7 @@ Click a repo name, or a row's `↓ N incoming ›` chip, to open its page. Two t
 - Your `~/.gitstow/repos.yaml` registry (catches `gitstow add` from another terminal)
 - `git status` on each tracked repo (catches new local commits, branch switches, dirty files)
 
-It does **NOT** run `git fetch`. Ahead/behind counts won't update without a pull or manual fetch. It pauses while a row on screen shows a Pull or Fetch error, so the message stays while that row is shown. Dismiss it with ×; if you filter that row out instead, refresh resumes and the next refresh clears it.
+It does **NOT** run `git fetch`. Ahead/behind counts won't update without a pull or manual fetch. It pauses while the tab is hidden (another tab in front, the window minimised) and refreshes when you come back to it, at most once every 30 seconds. It also pauses while a row's action is running and while a row on screen shows a Pull or Fetch error, so the message stays while that row is shown. Dismiss it with ×; if you filter that row out instead, refresh resumes and the next refresh clears it.
 
 ### `gitstow update`
 
