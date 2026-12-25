@@ -8,6 +8,8 @@ Shared by tests/test_incoming.py and by the browser walk, so both look at the sa
 
 from __future__ import annotations
 
+import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -64,6 +66,37 @@ def make_upstream(root: Path, name: str = "repo") -> tuple[Path, Path]:
 def clone_into(up: Path, target: Path) -> Path:
     git("clone", "-q", str(up), str(target))
     return target
+
+
+_BUILT: dict[str, tuple[Path, object]] = {}
+
+
+def from_template(name: str, build, tmp_path: Path, tmp_path_factory):
+    """Build a set of repos once per test run, then give each test its own copy in `tmp_path`.
+
+    `build(root)` creates the repos under `root` and returns their ids. Copying files is far
+    cheaper than the 40 or so git processes a build takes. git writes absolute paths into a
+    clone's config and FETCH_HEAD, so the copy's are pointed at the copy: no test can reach
+    the template or another test's repos. Templates leave out git's sample hooks.
+    """
+    if name not in _BUILT:
+        root = tmp_path_factory.mktemp(f"template-{name}")
+        before = os.environ.get("GIT_TEMPLATE_DIR")
+        os.environ["GIT_TEMPLATE_DIR"] = ""
+        try:
+            _BUILT[name] = root, build(root)
+        finally:
+            if before is None:
+                del os.environ["GIT_TEMPLATE_DIR"]
+            else:
+                os.environ["GIT_TEMPLATE_DIR"] = before
+    root, ids = _BUILT[name]
+    shutil.copytree(root, tmp_path, symlinks=True, dirs_exist_ok=True)
+    for path in [*tmp_path.glob("*/.git/config"), *tmp_path.glob("*/.git/FETCH_HEAD")]:
+        stat = path.stat()
+        path.write_bytes(path.read_bytes().replace(os.fsencode(root), os.fsencode(tmp_path)))
+        os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))  # the page reads the last fetch's age from it
+    return ids
 
 
 def push_three(pusher: Path) -> list[str]:
