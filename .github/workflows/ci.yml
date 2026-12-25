@@ -1,10 +1,40 @@
 name: CI
 
+# A change made only of these files cannot change a test result: no test, build step or
+# package file reads them. README.md is not listed because the package build reads it.
+# Keep the two lists the same.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "site/**"
+      - "docs/**"
+      - "design_handoff_gitstow_landing/**"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/workflows/pages.yml"
+      - "CHANGELOG.md"
+      - "BACKLOG.md"
+      - "CLAUDE.md"
+      - "AGENTS.md"
+      - "CONTRIBUTING.md"
   pull_request:
     branches: [main]
+    paths-ignore:
+      - "site/**"
+      - "docs/**"
+      - "design_handoff_gitstow_landing/**"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/workflows/pages.yml"
+      - "CHANGELOG.md"
+      - "BACKLOG.md"
+      - "CLAUDE.md"
+      - "AGENTS.md"
+      - "CONTRIBUTING.md"
+
+# A new push to a pull request stops the run it replaces. Runs on main always finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   test:
