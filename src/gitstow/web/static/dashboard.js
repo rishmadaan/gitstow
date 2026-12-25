@@ -52,6 +52,26 @@
     document.body.addEventListener("htmx:afterSwap", applyFilters);
     applyFilters();
 
+    /* The background refresh must never replace a row that is being acted on: its older
+       answer would wipe git's error, or show a finished Pull as not done. An action on a
+       row cancels a refresh on its way, and none starts while an action runs. Counted here
+       because htmx 1.9 can leave its .htmx-request class on a button for good (the ones
+       with hx-disabled-elt="this", when the answer swaps nothing). */
+    var running = 0;
+    function isRowAction(e) { return !!e.detail.requestConfig.elt.closest("tr[data-key]"); }
+    document.body.addEventListener("htmx:beforeRequest", function (e) {
+      var refresh = document.querySelector('tbody[hx-get="/dashboard/rows"]');
+      if (isRowAction(e)) {
+        running++;
+        htmx.trigger(refresh, "htmx:abort");
+      } else if (running && e.detail.requestConfig.elt === refresh) {
+        e.preventDefault();
+      }
+    });
+    document.body.addEventListener("htmx:afterRequest", function (e) {
+      if (isRowAction(e)) running--;
+    });
+
     // Escape closes any open row-actions menu, regardless of focus location.
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape") {

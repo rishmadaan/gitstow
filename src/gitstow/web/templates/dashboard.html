@@ -94,9 +94,8 @@ SPDX-License-Identifier: GPL-3.0-or-later #}
         </tr>
       </thead>
       <tbody hx-get="/dashboard/rows"
-             hx-trigger="every 30s [!document.hidden && !document.querySelector('tbody .htmx-request, tr:not([hidden]) .row-error')],
-                         visibilitychange[!document.hidden && !document.querySelector('tbody .htmx-request, tr:not([hidden]) .row-error')] from:document throttle:30s"
-             hx-on::before-request="if (event.detail.elt !== this) htmx.trigger(this, 'htmx:abort')"
+             hx-trigger="every 30s [!document.hidden && !document.querySelector('tr:not([hidden]) .row-error')],
+                         visibilitychange[!document.hidden && !document.querySelector('tr:not([hidden]) .row-error')] from:document throttle:30s"
              hx-swap="innerHTML">
         {% for repo in repos %}{% include "partials/repo_row.html" %}{% endfor %}
       </tbody>

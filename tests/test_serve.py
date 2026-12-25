@@ -2255,12 +2255,10 @@ class TestSingleRowFailureShown:
         r = client.get("/")
         trigger = re.search(r'<tbody hx-get="/dashboard/rows"\s+hx-trigger="([^"]+)"', r.text).group(1)
         # Both triggers (the 30s poll, and the one for coming back to the tab) wait for a visible
-        # tab, no row action running and no error on screen.
-        ready = "[!document.hidden && !document.querySelector('tbody .htmx-request, tr:not([hidden]) .row-error')]"
+        # tab and no error on screen.
+        ready = "[!document.hidden && !document.querySelector('tr:not([hidden]) .row-error')]"
         assert re.split(r",\s*\n\s*", trigger) == [
             f"every 30s {ready}", f"visibilitychange{ready} from:document throttle:30s"]
-        # An action on a row cancels a refresh already on its way: its older answer would replace the result.
-        assert """hx-on::before-request="if (event.detail.elt !== this) htmx.trigger(this, 'htmx:abort')\"""" in r.text
 
 
 def test_the_help_explains_every_remote_label_a_row_can_show(client, configured):
