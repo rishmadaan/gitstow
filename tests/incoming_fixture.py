@@ -77,24 +77,19 @@ def from_template(name: str, build, tmp_path: Path, tmp_path_factory):
     `build(root)` creates the repos under `root` and returns their ids. Copying files is far
     cheaper than the 40 or so git processes a build takes. git writes absolute paths into a
     clone's config and FETCH_HEAD, so the copy's are pointed at the copy: no test can reach
-    the template or another test's repos. Templates leave out git's sample hooks.
+    the template or another test's repos. A remote that could not be repointed stops the test.
     """
     if name not in _BUILT:
         root = tmp_path_factory.mktemp(f"template-{name}")
-        before = os.environ.get("GIT_TEMPLATE_DIR")
-        os.environ["GIT_TEMPLATE_DIR"] = ""
-        try:
-            _BUILT[name] = root, build(root)
-        finally:
-            if before is None:
-                del os.environ["GIT_TEMPLATE_DIR"]
-            else:
-                os.environ["GIT_TEMPLATE_DIR"] = before
+        _BUILT[name] = root, build(root)
     root, ids = _BUILT[name]
-    shutil.copytree(root, tmp_path, symlinks=True, dirs_exist_ok=True)
-    for path in [*tmp_path.glob("*/.git/config"), *tmp_path.glob("*/.git/FETCH_HEAD")]:
-        stat = path.stat()
-        path.write_bytes(path.read_bytes().replace(os.fsencode(root), os.fsencode(tmp_path)))
+    shutil.copytree(root, tmp_path, symlinks=True, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.sample"))
+    for path in [*tmp_path.rglob(".git/config"), *tmp_path.rglob(".git/FETCH_HEAD")]:
+        stat, data = path.stat(), path.read_bytes()
+        if path.name == "config" and b"url = " not in data:
+            continue  # a repo with no remote
+        assert os.fsencode(root) in data, f"{path} may still point at the shared template {root}"
+        path.write_bytes(data.replace(os.fsencode(root), os.fsencode(tmp_path)))
         os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))  # the page reads the last fetch's age from it
     return ids
 
