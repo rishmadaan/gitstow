@@ -20,7 +20,7 @@ import pytest
 
 import gitstow.core.git as G
 import gitstow.core.incoming as I
-from tests.incoming_fixture import clone_into, commit, git, make_upstream, push_three
+from tests.incoming_fixture import clone_into, commit, from_template, git, make_upstream, push_three
 from tests.pull_invariant import non_utf8_names_ok
 
 # Two branch names that decode alike exist only where the filesystem allows non-UTF-8 names (not on
@@ -89,17 +89,9 @@ class Tap:
         return self.real(args, cwd=cwd, **kw)
 
 
-@pytest.fixture
-def lab(tmp_path, monkeypatch):
-    """A clone 3 behind origin/main (H -> T), with twins to switch to, and the dashboard on it."""
-    from fastapi.testclient import TestClient
-
-    from gitstow.core.config import Settings, Workspace, save_config
-    from gitstow.core.repo import Repo, RepoStore
-    from gitstow.web.server import create_app
-
-    up, pusher = make_upstream(tmp_path)
-    clone = clone_into(up, tmp_path / "clone")
+def build_lab(root) -> dict:
+    up, pusher = make_upstream(root)
+    clone = clone_into(up, root / "clone")
     ids = push_three(pusher)
     git("checkout", "-q", "-b", "forkmain", cwd=pusher)
     t2 = commit(pusher, "fork only", {"fork.md": "fork\n"})
@@ -110,6 +102,20 @@ def lab(tmp_path, monkeypatch):
     for name, upstream in LOCAL.items():
         subprocess.run([b"git", b"branch", b"-q", name, h.encode()], cwd=clone, check=True)
         subprocess.run([b"git", b"branch", b"-q", b"--set-upstream-to=" + upstream, name], cwd=clone, check=True)
+    return {"H": h, "T": ids[-1], "T2": t2, "c1": ids[0]}
+
+
+@pytest.fixture
+def lab(tmp_path, tmp_path_factory, monkeypatch):
+    """A clone 3 behind origin/main (H -> T), with twins to switch to, and the dashboard on it."""
+    from fastapi.testclient import TestClient
+
+    from gitstow.core.config import Settings, Workspace, save_config
+    from gitstow.core.repo import Repo, RepoStore
+    from gitstow.web.server import create_app
+
+    ids = from_template("lab", build_lab, tmp_path, tmp_path_factory)
+    clone = tmp_path / "clone"
     for name in ("CONFIG_FILE", "REPOS_FILE"):
         monkeypatch.setattr(f"gitstow.core.paths.{name}", tmp_path / name.lower())
     monkeypatch.setattr("gitstow.core.config.CONFIG_FILE", tmp_path / "config_file")
@@ -118,7 +124,7 @@ def lab(tmp_path, monkeypatch):
     app = create_app()
     app.state.server = type("Stub", (), {"should_exit": False})()
     client = TestClient(app, base_url="http://127.0.0.1")
-    return client, clone, {"H": h, "T": ids[-1], "T2": t2, "c1": ids[0]}
+    return client, clone, dict(ids)
 
 
 def do(*args):
@@ -200,13 +206,7 @@ def test_a_change_at_any_read_boundary_never_pulls_for_something_the_page_did_no
     assert total > drawn, "the baseline must reach the pull"
     wrong = []
     for k in range(1, total + 1):
-        # put the repo back exactly: branch, ids, upstream settings
-        subprocess.run([b"git", b"checkout", b"-q", start], cwd=clone, check=True)
-        for ref in [b"refs/heads/main"] + [b"refs/heads/" + n for n in LOCAL]:
-            subprocess.run([b"git", b"update-ref", ref, ids["H"].encode()], cwd=clone, check=True)
-        subprocess.run(["git", "reset", "-q", "--hard", ids["H"]], cwd=clone, check=True)
-        subprocess.run(["git", "update-ref", "refs/remotes/origin/main", ids["T"]], cwd=clone, check=True)
-        subprocess.run(["git", "branch", "-q", "--set-upstream-to=origin/main", "main"], cwd=clone, check=True)
+        reset(clone, ids, start)
         page, answer, drawn_now = draw_then_pull(client, clone, tap, {k: act})
         if answer is None or tap.at_merge is None:
             continue  # no Pull offered, or refused before the merge: safe
@@ -367,11 +367,11 @@ ROW_PULL, ROW_FETCH = "/repos/t/clone/pull", "/repos/t/clone/fetch"
 def reset(clone, ids, start=b"main"):
     """Put the lab back exactly: branch, every id, upstream settings."""
     subprocess.run([b"git", b"checkout", b"-q", start], cwd=clone, check=True)
-    for ref in [b"refs/heads/main"] + [b"refs/heads/" + n for n in LOCAL]:
-        subprocess.run([b"git", b"update-ref", ref, ids["H"].encode()], cwd=clone, check=True)
+    refs = {b"refs/heads/" + n: ids["H"] for n in (b"main", *LOCAL)}
+    refs |= dict.fromkeys((b"refs/remotes/origin/main", b"refs/remotes/origin/twin"), ids["T"])  # a fetch prunes twin
+    subprocess.run(["git", "update-ref", "-z", "--stdin"], cwd=clone, check=True,  # every ref in one process
+                   input=b"".join(b"update " + ref + b"\0" + oid.encode() + b"\0\0" for ref, oid in refs.items()))
     subprocess.run(["git", "reset", "-q", "--hard", ids["H"]], cwd=clone, check=True)
-    subprocess.run(["git", "update-ref", "refs/remotes/origin/main", ids["T"]], cwd=clone, check=True)
-    subprocess.run(["git", "update-ref", "refs/remotes/origin/twin", ids["T"]], cwd=clone, check=True)  # a fetch prunes it
     subprocess.run(["git", "branch", "-q", "--set-upstream-to=origin/main", "main"], cwd=clone, check=True)
 
 

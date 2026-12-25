@@ -29,6 +29,7 @@ from gitstow.core.locking import repo_lock
 from tests.incoming_fixture import (
     clone_into,
     commit,
+    from_template,
     git,
     lines,
     make_upstream,
@@ -53,13 +54,16 @@ def hermetic_git(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def behind(tmp_path):
+def behind(tmp_path, tmp_path_factory):
     """A clone 3 commits behind its upstream, fetched: (clone, pusher, the 3 ids)."""
-    up, pusher = make_upstream(tmp_path)
-    clone = clone_into(up, tmp_path / "clone")
-    ids = push_three(pusher)
-    git("fetch", "-q", cwd=clone)
-    return clone, pusher, ids
+    def build(root):
+        up, pusher = make_upstream(root)
+        clone = clone_into(up, root / "clone")
+        ids = push_three(pusher)
+        git("fetch", "-q", cwd=clone)
+        return ids
+    ids = from_template("behind", build, tmp_path, tmp_path_factory)
+    return tmp_path / "clone", tmp_path / "repo-pusher", list(ids)
 
 
 FILES = ["README.md", "src/toc.py", "src/slug.py", "docs/cli.md", ".tool-versions", "secret.env"]
