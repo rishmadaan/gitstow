@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -252,8 +254,15 @@ def save_config(settings: Settings) -> None:
     ensure_app_dirs()
     settings.config_version = CONFIG_VERSION
     # Write beside the file, then swap: a save that fails (a full disk) keeps the old settings.
+    # Each save gets its own side file, so two at once never write into each other's.
     target = CONFIG_FILE.resolve()  # a symlinked config.yaml stays a symlink
-    tmp = target.with_name(target.name + ".tmp")
-    with open(tmp, "w") as f:
-        yaml.dump(settings.to_dict(), f, default_flow_style=False, sort_keys=False)
-    os.replace(tmp, target)
+    fd, tmp = tempfile.mkstemp(dir=target.parent, prefix=f"{target.name}.", suffix=".tmp")
+    try:
+        with open(fd, "w") as f:
+            yaml.dump(settings.to_dict(), f, default_flow_style=False, sort_keys=False)
+        if target.exists():
+            shutil.copymode(target, tmp)
+        os.replace(tmp, target)
+    except BaseException:
+        os.unlink(tmp)
+        raise
