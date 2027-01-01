@@ -15,12 +15,19 @@ import shutil
 from pathlib import Path
 
 import typer
-from beaupy import confirm as bconfirm
 from rich.console import Console
 from rich.panel import Panel
 
 console = Console()
 err_console = Console(stderr=True)
+
+
+def bconfirm(*args, **kwargs):
+    """beaupy.confirm, loaded on first use: every CLI command imports this module."""
+    from beaupy import confirm
+
+    return confirm(*args, **kwargs)
+
 
 # Known AI tool config locations
 CLAUDE_CODE_DIR = Path.home() / ".claude"

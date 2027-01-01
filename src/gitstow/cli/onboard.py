@@ -8,8 +8,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import typer
-from beaupy import confirm as bconfirm
-from beaupy import select as bselect
 from rich.console import Console
 from rich.panel import Panel
 
@@ -21,6 +19,20 @@ from gitstow.core.repo import Repo, RepoStore
 from gitstow.core.tailscale import tailscale_available
 
 console = Console()
+
+
+def bconfirm(*args, **kwargs):
+    """beaupy.confirm, loaded on first use: every CLI command imports this module."""
+    from beaupy import confirm
+
+    return confirm(*args, **kwargs)
+
+
+def bselect(*args, **kwargs):
+    """beaupy.select, loaded on first use (see bconfirm)."""
+    from beaupy import select
+
+    return select(*args, **kwargs)
 
 
 HOST_OPTIONS = [
