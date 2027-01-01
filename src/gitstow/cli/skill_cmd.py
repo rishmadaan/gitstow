@@ -30,6 +30,11 @@ def _do_install_skill(quiet: bool = False) -> bool:
             console.print("  [red]✗[/red] Could not read bundled skill and license")
         return False
 
+    if SKILL_TARGET.is_symlink():
+        if not quiet:
+            console.print(f"  [red]✗[/red] {SKILL_TARGET} is a link, so it was left alone. Remove the link first.")
+        return False
+
     # Ensure skills directory exists
     CLAUDE_SKILLS_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -39,8 +44,6 @@ def _do_install_skill(quiet: bool = False) -> bool:
     staging = Path(tempfile.mkdtemp(dir=CLAUDE_SKILLS_DIR, prefix=".gitstow-"))
     new, old = staging / "new", staging / "old"
     try:
-        if SKILL_TARGET.is_symlink():
-            raise OSError(f"{SKILL_TARGET} is a link; remove it first")
         new.mkdir()
         # Traversable resources work for filesystem and zip-backed packages alike.
         for name, content in files.items():

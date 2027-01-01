@@ -84,6 +84,32 @@ def test_a_failed_install_keeps_the_old_copy(target):
     assert installed is False
 
 
+@pytest.mark.parametrize("putting_back_fails", [False, True])
+def test_a_swap_that_fails_never_loses_the_old_copy(target, monkeypatch, putting_back_fails):
+    target.mkdir(parents=True)
+    (target / "SKILL.md").write_text("old skill")
+    real, asked = Path.rename, []
+
+    def rename(self, to):
+        asked.append(self.name)
+        if len(asked) == 2 or (len(asked) == 3 and putting_back_fails):  # 1: old out, 2: new in, 3: old back
+            raise OSError("refused")
+        return real(self, to)
+
+    with monkeypatch.context() as m:
+        m.setattr(Path, "rename", rename)
+        if putting_back_fails:
+            with pytest.raises(OSError, match="refused"):
+                skill_cmd._do_install_skill(quiet=True)
+        else:
+            assert skill_cmd._do_install_skill(quiet=True) is False
+
+    assert "old skill" in [p.read_text(encoding="utf-8") for p in target.parent.rglob("SKILL.md")]
+    if not putting_back_fails:
+        assert (target / "SKILL.md").read_text() == "old skill"
+        assert [p.name for p in target.parent.iterdir()] == ["gitstow"]
+
+
 def test_an_install_leaves_a_linked_skill_alone(target, tmp_path):
     """Someone working on the skill links it to their checkout; an upgrade must not touch either."""
     mine = tmp_path / "checkout"

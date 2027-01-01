@@ -790,6 +790,15 @@ class TestWorkspaces:
         r = client.post("/workspaces/test-ws/remove", follow_redirects=False)
         assert r.status_code == 303
 
+    def test_remove_keeps_a_second_one_with_the_same_label(self, client, configured):
+        from gitstow.core.config import Workspace, load_config, save_config
+
+        settings = load_config()
+        settings.workspaces.append(Workspace(path="/second", label="test-ws", layout="flat"))
+        save_config(settings)
+        client.post("/workspaces/test-ws/remove", follow_redirects=False)
+        assert [w.path for w in load_config().workspaces] == ["/second"]
+
     def test_remove_unknown(self, client, configured):
         r = client.post("/workspaces/ghost/remove")
         assert r.status_code == 404

@@ -113,7 +113,7 @@ async def remove_workspace(label: str, request: Request):
         )
         return render(request, "workspaces.html", page="workspaces", **ctx)
 
-    settings.workspaces = [w for w in settings.workspaces if w.label != label]
+    settings.workspaces = [w for w in settings.workspaces if w is not ws]  # a second one with this label stays
     save_config(settings)
 
     remaining = len(store.list_by_workspace(label))

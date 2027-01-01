@@ -172,9 +172,7 @@ def config_migrate_root(
     repos = store.list_by_workspace(ws.label)
 
     def _update_config() -> None:
-        for w in settings.workspaces:
-            if w.label == ws.label:
-                w.path = str(new_root_path)
+        ws.path = str(new_root_path)
         save_config(settings)
 
     if not repos:

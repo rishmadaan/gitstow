@@ -91,8 +91,7 @@ def setup_ai(
     claude_code = [t for t in detected if t["type"] == "claude_code"]
     mcp_tools = [t for t in detected if t["type"] == "mcp_config"]
 
-    for tool in claude_code:
-        _setup_claude_code(auto=auto, quiet=quiet)
+    results = [_setup_claude_code(auto=auto, quiet=quiet) for _ in claude_code]
 
     # Offer MCP for non-Claude-Code tools with clear context warning
     if mcp_tools:
@@ -103,12 +102,13 @@ def setup_ai(
             console.print("  [dim]costing tokens even when you're not managing repos.[/dim]")
             console.print("  [dim]The Claude Code skill has zero overhead when inactive.[/dim]")
             console.print()
-        results = [
+        results += [
             _setup_mcp_config(tool["path"], tool["name"], auto=auto, quiet=quiet)
             for tool in mcp_tools
         ]
-        if False in results:
-            raise typer.Exit(code=1)
+
+    if False in results:
+        raise typer.Exit(code=1)
 
     if not quiet:
         console.print("  [bold green]AI setup complete.[/bold green]\n")
@@ -147,8 +147,8 @@ def _detect_ai_tools() -> list[dict]:
     return detected
 
 
-def _setup_claude_code(auto: bool = False, quiet: bool = False) -> None:
-    """Install the Claude Code skill."""
+def _setup_claude_code(auto: bool = False, quiet: bool = False) -> bool | None:
+    """Install the Claude Code skill. False when it should have been installed and was not."""
     from gitstow.cli.skill_cmd import _do_install_skill
 
     skill_path = CLAUDE_CODE_SKILLS / "gitstow" / "SKILL.md"
@@ -159,11 +159,15 @@ def _setup_claude_code(auto: bool = False, quiet: bool = False) -> None:
 
     if not already_installed or auto:
         if auto or bconfirm("  Install Claude Code skill?", default_is_yes=True):
-            _do_install_skill(quiet=quiet)
+            installed = _do_install_skill(quiet=quiet)
+            if not installed and quiet:
+                err_console.print("  [red]✗[/red] The Claude Code skill was not installed. See why: gitstow install-skill")
+            return installed
     elif not quiet:
         reinstall = bconfirm("  Reinstall Claude Code skill (update)?", default_is_yes=False)
         if reinstall:
-            _do_install_skill(quiet=quiet)
+            return _do_install_skill(quiet=quiet)
+    return None
 
 
 def _setup_mcp_config(config_path: str, tool_name: str, auto: bool = False, quiet: bool = False) -> bool | None:

@@ -55,6 +55,24 @@ def test_onboard_ai_integration_mcp_warning_markup_renders(monkeypatch):
     assert "MCP server" in output.getvalue()
 
 
+@pytest.mark.parametrize("quiet", [False, True])
+def test_setup_ai_does_not_say_complete_when_the_skill_was_not_installed(monkeypatch, quiet):
+    from gitstow.cli import skill_cmd
+
+    out, err = StringIO(), StringIO()
+    monkeypatch.setattr(setup_ai_module, "console", Console(file=out, force_terminal=False))
+    monkeypatch.setattr(setup_ai_module, "err_console", Console(file=err, force_terminal=False))
+    monkeypatch.setattr(setup_ai_module, "_detect_ai_tools", lambda: [{"name": "Claude Code", "type": "claude_code", "path": "x"}])
+    monkeypatch.setattr(skill_cmd, "_do_install_skill", lambda quiet: False)
+
+    with pytest.raises(typer.Exit) as stopped:
+        setup_ai_module.setup_ai(auto=True, quiet=quiet)
+
+    assert stopped.value.exit_code == 1
+    assert "complete" not in out.getvalue()
+    assert ("was not installed" in err.getvalue()) is quiet
+
+
 OTHERS = {"mcpServers": {"notes": {"command": "notes-mcp", "env": {"KEY": "k-é"}}}, "theme": "dark"}
 
 
