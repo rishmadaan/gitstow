@@ -16,6 +16,7 @@ import yaml
 
 from gitstow.core.paths import CONFIG_FILE, DEFAULT_ROOT, ensure_app_dirs
 from gitstow.core.safe_write import replacing
+from gitstow.core.safe_yaml import read_yaml
 
 _LABEL_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 
@@ -179,8 +180,16 @@ def load_config() -> Settings:
         _migrate_implicit_oss_workspace(settings)
         return settings
     with open(CONFIG_FILE) as f:
-        data = yaml.safe_load(f) or {}
+        data = read_yaml(f) or {}
     settings = Settings.from_dict(data)
+
+    # A label is how every repo finds its workspace, so two with one label cannot both work.
+    labels = [ws.label for ws in settings.workspaces]
+    for label in labels:
+        if labels.count(label) > 1:
+            raise ValueError(
+                f'{CONFIG_FILE} has two workspaces labelled "{label}". Give one of them another label, then run gitstow again.'
+            )
 
     # Auto-migrate: a legacy `root_path` config becomes one real, persisted
     # workspace. This is the only place a workspace is ever created implicitly,

@@ -205,6 +205,35 @@ def test_a_save_that_fails_during_another_save_does_not_spoil_it(tmp_path, monke
     assert load_config().clone_timeout == 900
 
 
+def test_a_config_name_listed_twice_is_refused_not_dropped(tmp_path, monkeypatch):
+    from gitstow.core.config import load_config
+
+    config_file = tmp_path / "config.yaml"
+    config_file.write_text("workspaces:\n- {path: /a, label: a}\nworkspaces:\n- {path: /b, label: b}\n")
+    monkeypatch.setattr("gitstow.core.config.CONFIG_FILE", config_file)
+    with pytest.raises(yaml.YAMLError, match='"workspaces" is listed twice'):
+        load_config()
+
+
+def test_two_workspaces_with_one_label_are_refused(tmp_path, monkeypatch):
+    """A block copied by hand, its label unchanged: removing or moving one did it to both."""
+    from typer.testing import CliRunner
+
+    from gitstow.cli.main import app
+
+    config_file, repos_file = tmp_path / "config.yaml", tmp_path / "repos.yaml"
+    config_file.write_text("workspaces:\n- {path: /one, label: work}\n- {path: /two, label: work}\n")
+    repos_file.write_text("work:\n  demo:\n    remote_url: u\n")
+    before = config_file.read_bytes(), repos_file.read_bytes()
+    monkeypatch.setattr("gitstow.core.config.CONFIG_FILE", config_file)
+    monkeypatch.setattr("gitstow.core.paths.REPOS_FILE", repos_file)
+
+    result = CliRunner().invoke(app, ["workspace", "remove", "work", "--untrack-repos"])
+
+    assert (config_file.read_bytes(), repos_file.read_bytes()) == before
+    assert 'two workspaces labelled "work"' in str(result.exception)
+
+
 def test_a_read_only_config_is_left_alone(tmp_path, monkeypatch):
     from gitstow.core.config import Settings, save_config
 

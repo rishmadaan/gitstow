@@ -238,6 +238,30 @@ def test_onboard_proceeds_on_an_existing_config_with_zero_workspaces(monkeypatch
     assert saved.clone_timeout == 900
 
 
+def test_onboard_asks_again_when_a_label_is_taken(monkeypatch, tmp_path):
+    """~/a/projects and ~/b/projects both offer the label "projects"; gitstow refuses a config holding both."""
+    from gitstow.core.config import load_config
+
+    config_file = tmp_path / "config.yaml"
+    for where in ("gitstow.core.config", "gitstow.core.paths", "gitstow.cli.onboard"):
+        monkeypatch.setattr(f"{where}.CONFIG_FILE", config_file)
+    ask = onboard_module._setup_workspace
+    _drive_onboard(monkeypatch, tmp_path, tmp_path)
+    monkeypatch.setattr(onboard_module, "_setup_workspace", ask)
+    monkeypatch.setattr(onboard_module, "bselect", lambda options, **_kw: options[0])
+    typed = iter([
+        str(tmp_path / "a" / "projects"), "projects", "",
+        str(tmp_path / "b" / "projects"), "projects", "projects-2", "",
+    ])
+    monkeypatch.setattr("gitstow.cli.onboard.typer.prompt", lambda *_a, **_kw: next(typed))
+    answers = iter([True, False, False, False, False])  # a second workspace; no third, no SSH, create neither folder
+    monkeypatch.setattr(onboard_module, "bconfirm", lambda *_a, **_kw: next(answers))
+
+    _invoke_onboard()
+
+    assert [w.label for w in load_config().workspaces] == ["projects", "projects-2"]
+
+
 def test_onboard_force_preserves_tuned_fields_on_a_configured_install(monkeypatch, tmp_path):
     """--force rebuilds the workspace list only; it used to start from a bare
     Settings() and silently reset parallel_limit / clone_timeout / ui_tailscale."""
