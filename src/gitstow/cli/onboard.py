@@ -109,6 +109,7 @@ def onboard(
             default_path="",
             default_label="",
             step_num=None,
+            taken=[w.label for w in settings.workspaces],
         )
         if extra_ws:
             settings.workspaces.append(extra_ws)
@@ -182,7 +183,7 @@ def onboard(
     console.print()
 
 
-def _setup_workspace(default_path: str, default_label: str, step_num: int | None) -> Workspace:
+def _setup_workspace(default_path: str, default_label: str, step_num: int | None, taken: list[str] | None = None) -> Workspace:
     """Interactive setup for a single workspace."""
     if default_path:
         console.print(f"     Default path: [cyan]{default_path}[/cyan]")
@@ -198,9 +199,12 @@ def _setup_workspace(default_path: str, default_label: str, step_num: int | None
     label_default = default_label or ws_path.name.lower()
     while True:
         label = typer.prompt("     Label", default=label_default, show_default=True).strip().lower()
-        if is_valid_label(label):
+        if label in (taken or []):
+            console.print(f"     [red]'{label}' is already used[/red] — every workspace needs its own label.")
+        elif is_valid_label(label):
             break
-        console.print("     [red]Invalid label[/red] — lowercase letters, digits, '-' or '_' only.")
+        else:
+            console.print("     [red]Invalid label[/red] — lowercase letters, digits, '-' or '_' only.")
 
     console.print("\n     Directory layout:")
     layout_choice = bselect(LAYOUT_OPTIONS, cursor=">>>", cursor_style="bold cyan")

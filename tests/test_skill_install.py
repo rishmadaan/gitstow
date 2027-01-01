@@ -3,6 +3,7 @@
 
 """The standalone skill must retain its license after installation and upgrades."""
 
+import os
 from pathlib import Path
 from zipfile import Path as ZipPath
 from zipfile import ZipFile
@@ -108,6 +109,17 @@ def test_a_swap_that_fails_never_loses_the_old_copy(target, monkeypatch, putting
     if not putting_back_fails:
         assert (target / "SKILL.md").read_text() == "old skill"
         assert [p.name for p in target.parent.iterdir()] == ["gitstow"]
+
+
+def test_a_skills_folder_that_cannot_be_written_is_said_not_raised(target):
+    target.parent.mkdir()
+    target.parent.chmod(0o500)
+    try:
+        if os.access(target.parent, os.W_OK):
+            pytest.skip("this user can write in a read-only folder")
+        assert skill_cmd._do_install_skill(quiet=True) is False
+    finally:
+        target.parent.chmod(0o700)
 
 
 def test_an_install_leaves_a_linked_skill_alone(target, tmp_path):

@@ -32,16 +32,17 @@ def _do_install_skill(quiet: bool = False) -> bool:
 
     if SKILL_TARGET.is_symlink():
         if not quiet:
-            console.print(f"  [red]✗[/red] {SKILL_TARGET} is a link, so it was left alone. Remove the link first.")
+            console.print(f"  [red]✗[/red] {escape(str(SKILL_TARGET))} is a link, so it was left alone. Remove the link first.")
         return False
-
-    # Ensure skills directory exists
-    CLAUDE_SKILLS_DIR.mkdir(parents=True, exist_ok=True)
 
     from gitstow import __version__
 
     # Write the whole new copy beside the installed one, then swap: a write that fails keeps the old copy.
-    staging = Path(tempfile.mkdtemp(dir=CLAUDE_SKILLS_DIR, prefix=".gitstow-"))
+    try:
+        CLAUDE_SKILLS_DIR.mkdir(parents=True, exist_ok=True)
+        staging = Path(tempfile.mkdtemp(dir=CLAUDE_SKILLS_DIR, prefix=".gitstow-"))
+    except OSError as e:
+        return _not_installed(e, quiet)
     new, old = staging / "new", staging / "old"
     try:
         new.mkdir()
@@ -55,9 +56,7 @@ def _do_install_skill(quiet: bool = False) -> bool:
     except OSError as e:
         if old.exists() and not SKILL_TARGET.exists():
             old.rename(SKILL_TARGET)
-        if not quiet:
-            console.print(f"  [red]✗[/red] Could not install the skill: {escape(str(e))}")
-        return False
+        return _not_installed(e, quiet)
     finally:
         if SKILL_TARGET.exists() or not old.exists():  # never the only copy left
             shutil.rmtree(staging, ignore_errors=True)
@@ -65,6 +64,12 @@ def _do_install_skill(quiet: bool = False) -> bool:
     if not quiet:
         console.print(f"  [green]✓[/green] Skill installed to {SKILL_TARGET}")
     return True
+
+
+def _not_installed(error: OSError, quiet: bool) -> bool:
+    if not quiet:
+        console.print(f"  [red]✗[/red] Could not install the skill: {escape(str(error))}")
+    return False
 
 
 def install_skill() -> None:

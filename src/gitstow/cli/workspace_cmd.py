@@ -162,7 +162,7 @@ def workspace_remove(
         )
         return
 
-    settings.workspaces = [w for w in settings.workspaces if w is not ws]  # a second one with this label stays
+    settings.workspaces = [w for w in settings.workspaces if w.label != label]
     save_config(settings)
 
     if not keep_repos:

@@ -183,6 +183,14 @@ def load_config() -> Settings:
         data = read_yaml(f) or {}
     settings = Settings.from_dict(data)
 
+    # A label is how every repo finds its workspace, so two with one label cannot both work.
+    labels = [ws.label for ws in settings.workspaces]
+    for label in labels:
+        if labels.count(label) > 1:
+            raise ValueError(
+                f'{CONFIG_FILE} has two workspaces labelled "{label}". Give one of them another label, then run gitstow again.'
+            )
+
     # Auto-migrate: a legacy `root_path` config becomes one real, persisted
     # workspace. This is the only place a workspace is ever created implicitly,
     # and it writes to disk — so what the user sees is what the config holds.

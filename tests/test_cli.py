@@ -1523,25 +1523,6 @@ class TestOrphanedWorkspaceRecords:
         assert store.list_by_workspace("gone") == []
         assert store.get("anthropic/claude-code", workspace="oss") is not None
 
-    @pytest.mark.parametrize("command, left", [
-        (["workspace", "remove", "work"], [("work", "two")]),
-        (["config", "migrate-root", "NEW", "--yes"], [("work", "NEW"), ("work", "two")]),
-    ], ids=["remove", "migrate-root"])
-    def test_a_second_workspace_with_the_same_label_stays(self, tmp_path, monkeypatch, command, left):
-        """A block copied by hand with its label unchanged: both used to go, or both to move."""
-        from typer.testing import CliRunner
-        from gitstow.cli.main import app
-        from gitstow.core.config import Settings, Workspace, load_config, save_config
-
-        monkeypatch.setattr("gitstow.core.config.CONFIG_FILE", tmp_path / "config.yaml")
-        monkeypatch.setattr("gitstow.core.paths.REPOS_FILE", tmp_path / "repos.yaml")
-        save_config(Settings(workspaces=[Workspace(path=str(tmp_path / p), label="work", layout="flat") for p in ("one", "two")]))
-
-        result = CliRunner().invoke(app, [str(tmp_path / "NEW") if a == "NEW" else a for a in command])
-
-        assert [(w.label, Path(w.path).name) for w in load_config().workspaces] == left
-        assert result.exit_code == 0
-
     def test_workspace_remove_unknown_label_still_errors(self, tmp_path, monkeypatch):
         from typer.testing import CliRunner
         from gitstow.cli.main import app
