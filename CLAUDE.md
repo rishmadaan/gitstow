@@ -120,7 +120,9 @@ pytest                    # full suite — keep green
 ruff check src/
 ```
 
-- **Worktree gotcha:** tests run from a git worktree silently exercise the main checkout (the editable install points at the primary clone). From a worktree, run `PYTHONPATH=<worktree>/src .venv/bin/python -m pytest -q`.
+- **Worktrees test their own code:** `pythonpath = ["src"]` in `pyproject.toml` puts the checkout you run pytest from first, ahead of the editable install. From a worktree, run `<main checkout>/.venv/bin/python -m pytest -q` inside it. This covers pytest only: running `gitstow` itself from a worktree still needs `PYTHONPATH=<worktree>/src`, or it loads the main checkout.
+- **Spend test time where the change is.** The suite runs thousands of real git commands and takes minutes, not seconds. While iterating, run the test files that cover the change; run the full suite once before the push, and never two full runs at the same time. A reviewer reruns the tests that cover what it doubts, not the full suite.
+- **Push once per review round, not once per finding:** every push that touches code starts the full CI run. A re-review of a fix reads the fix; it does not replace the pressure test before merge, below.
 - **Releasing publishes to PyPI.** `scripts/release.sh X.Y.Z` tags and pushes; the tag triggers a public PyPI publish. Require the user's explicit in-session instruction to release — plan approval or a "let's go" on implementation does not cover it.
 - **Lint with CI's ruff, not the venv's.** CI installs fresh (`ruff>=0.16` floor); the local venv keeps whatever was installed last. Before trusting "ruff clean" ahead of a push or release, compare `ruff --version` to the pyproject floor and `pip install -U ruff` if older (this blocked the v0.7.0 publish).
 - **Pressure-test before merging a feature branch.** Run `/code-review <PR#> high` and fix confirmed findings before merge — plan-scoped task reviews and even a clean whole-branch review do not count as the pressure test (on v0.7.0 it found 10 real issues after both were green).
