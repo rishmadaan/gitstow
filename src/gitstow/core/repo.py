@@ -19,6 +19,7 @@ import yaml
 
 from gitstow.core.locking import file_lock
 from gitstow.core.paths import get_repos_file
+from gitstow.core.safe_yaml import read_yaml
 from gitstow.core.url_parser import ParsedURL, same_repo, valid_segment
 
 
@@ -174,7 +175,7 @@ class RepoStore:
             return
 
         with open(self._path) as f:
-            data = yaml.safe_load(f) or {}
+            data = read_yaml(f) or {}
 
         if _is_legacy_format(data):
             # Legacy flat format — wrap under "oss" workspace and re-save

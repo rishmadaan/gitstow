@@ -64,6 +64,42 @@ def test_auto_upgrade_only_marks_complete_licensed_install(target, tmp_path, mon
         assert (target / "SKILL.md").read_text() == "old skill"
 
 
+def test_a_failed_install_keeps_the_old_copy(target):
+    """It used to delete the installed skill first, so a full disk left part of one, or none."""
+    resource = pytest.importorskip("resource")
+    target.mkdir(parents=True)
+    old = {"SKILL.md": "old skill", ".version": "0.7.2"}
+    for name, text in old.items():
+        (target / name).write_text(text)
+
+    soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (20, hard))  # a write past 20 bytes fails, as on a full disk
+    try:
+        installed = skill_cmd._do_install_skill(quiet=True)
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, (soft, hard))
+
+    assert {p.name: p.read_text() for p in target.iterdir()} == old
+    assert [p.name for p in target.parent.iterdir()] == ["gitstow"]  # no working copy left behind
+    assert installed is False
+
+
+def test_an_install_leaves_a_linked_skill_alone(target, tmp_path):
+    """Someone working on the skill links it to their checkout; an upgrade must not touch either."""
+    mine = tmp_path / "checkout"
+    mine.mkdir()
+    (mine / "SKILL.md").write_text("my edits")
+    target.parent.mkdir(parents=True)
+    try:
+        target.symlink_to(mine, target_is_directory=True)
+    except OSError:
+        pytest.skip("this system does not allow symlinks here")
+
+    assert skill_cmd._do_install_skill(quiet=True) is False
+    assert target.is_symlink()
+    assert {p.name: p.read_text() for p in mine.iterdir()} == {"SKILL.md": "my edits"}
+
+
 def test_standalone_license_copies_match_package_notices():
     root = Path(__file__).resolve().parents[1]
     license_text = (root / "LICENSE").read_bytes()

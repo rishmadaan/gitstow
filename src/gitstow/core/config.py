@@ -16,6 +16,7 @@ import yaml
 
 from gitstow.core.paths import CONFIG_FILE, DEFAULT_ROOT, ensure_app_dirs
 from gitstow.core.safe_write import replacing
+from gitstow.core.safe_yaml import read_yaml
 
 _LABEL_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 
@@ -179,7 +180,7 @@ def load_config() -> Settings:
         _migrate_implicit_oss_workspace(settings)
         return settings
     with open(CONFIG_FILE) as f:
-        data = yaml.safe_load(f) or {}
+        data = read_yaml(f) or {}
     settings = Settings.from_dict(data)
 
     # Auto-migrate: a legacy `root_path` config becomes one real, persisted

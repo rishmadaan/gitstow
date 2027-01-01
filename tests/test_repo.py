@@ -5,6 +5,7 @@
 
 
 import pytest
+import yaml
 
 from gitstow.core.repo import Repo, RepoStore
 
@@ -164,6 +165,25 @@ class TestRepoStore:
         result = store2.get("anthropic/claude-code")
         assert result is not None
         assert result.remote_url == sample_repo.remote_url
+
+
+@pytest.mark.parametrize("content, name", [
+    ("work:\n  a:\n    remote_url: u1\nwork:\n  b:\n    remote_url: u2\n", "work"),
+    ("work:\n  a:\n    remote_url: u1\n  a:\n    remote_url: u2\n", "a"),
+], ids=["a workspace twice", "a repo twice"])
+def test_a_name_listed_twice_is_refused_not_dropped(tmp_path, content, name):
+    """Only the last of the two was read, so the next save erased the first."""
+    path = tmp_path / "repos.yaml"
+    path.write_text(content)
+
+    error = None
+    try:
+        RepoStore(path=path).add(Repo(owner="", name="c", remote_url="u3", workspace="work"))
+    except yaml.YAMLError as e:
+        error = str(e)
+
+    assert path.read_text() == content
+    assert f'"{name}" is listed twice' in str(error)
 
 
 class TestBulkWrites:

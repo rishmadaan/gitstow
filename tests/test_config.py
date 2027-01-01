@@ -205,6 +205,16 @@ def test_a_save_that_fails_during_another_save_does_not_spoil_it(tmp_path, monke
     assert load_config().clone_timeout == 900
 
 
+def test_a_config_name_listed_twice_is_refused_not_dropped(tmp_path, monkeypatch):
+    from gitstow.core.config import load_config
+
+    config_file = tmp_path / "config.yaml"
+    config_file.write_text("workspaces:\n- {path: /a, label: a}\nworkspaces:\n- {path: /b, label: b}\n")
+    monkeypatch.setattr("gitstow.core.config.CONFIG_FILE", config_file)
+    with pytest.raises(yaml.YAMLError, match='"workspaces" is listed twice'):
+        load_config()
+
+
 def test_a_read_only_config_is_left_alone(tmp_path, monkeypatch):
     from gitstow.core.config import Settings, save_config
 
