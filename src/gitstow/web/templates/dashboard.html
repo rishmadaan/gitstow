@@ -94,7 +94,8 @@ SPDX-License-Identifier: GPL-3.0-or-later #}
         </tr>
       </thead>
       <tbody hx-get="/dashboard/rows"
-             hx-trigger="every 30s [!document.querySelector('tr:not([hidden]) .row-error')]"
+             hx-trigger="every 30s [!document.hidden && !document.querySelector('tr:not([hidden]) .row-error')],
+                         visibilitychange[!document.hidden && !document.querySelector('tr:not([hidden]) .row-error')] from:document throttle:30s"
              hx-swap="innerHTML">
         {% for repo in repos %}{% include "partials/repo_row.html" %}{% endfor %}
       </tbody>
@@ -184,7 +185,7 @@ SPDX-License-Identifier: GPL-3.0-or-later #}
 
       <section class="section">
         <h4>Auto-refresh (every 30s)</h4>
-        <p>It pauses while a row on screen shows a Pull or Fetch error, so the message stays while that row is shown. Dismiss it with ×; if you filter that row out instead, refresh resumes and the next refresh clears the message.</p>
+        <p>It pauses while this tab is hidden and refreshes when you come back to it, at most once every 30 seconds. It also pauses while a row's action is running and while a row on screen shows a Pull or Fetch error, so the message stays while that row is shown. Dismiss it with ×; if you filter that row out instead, refresh resumes and the next refresh clears the message.</p>
         <p>Refresh re-reads <strong>local state only</strong>: your <code>~/.gitstow/repos.yaml</code> registry plus <code>git status</code> on each tracked repo. It catches:</p>
         <ul>
           <li>New repos added via the CLI (<code>gitstow add</code> in another terminal)</li>
