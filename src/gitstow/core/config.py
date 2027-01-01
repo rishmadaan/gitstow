@@ -8,7 +8,10 @@ Supports multiple workspaces, each with its own path and layout mode.
 
 from __future__ import annotations
 
+import os
 import re
+import shutil
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -250,5 +253,18 @@ def save_config(settings: Settings) -> None:
     """
     ensure_app_dirs()
     settings.config_version = CONFIG_VERSION
-    with open(CONFIG_FILE, "w") as f:
-        yaml.dump(settings.to_dict(), f, default_flow_style=False, sort_keys=False)
+    # Write beside the file, then swap: a save that fails (a full disk) keeps the old settings.
+    # Each save gets its own side file, so two at once never write into each other's.
+    target = CONFIG_FILE.resolve()  # a symlinked config.yaml stays a symlink
+    if target.exists():
+        open(CONFIG_FILE, "r+").close()  # the swap would get past a read-only file; this refuses it
+    fd, tmp = tempfile.mkstemp(dir=target.parent, prefix="gitstow-", suffix=".tmp")
+    try:
+        with open(fd, "w") as f:
+            yaml.dump(settings.to_dict(), f, default_flow_style=False, sort_keys=False)
+        if target.exists():
+            shutil.copymode(target, tmp)
+        os.replace(tmp, target)
+    except BaseException:
+        os.unlink(tmp)
+        raise
