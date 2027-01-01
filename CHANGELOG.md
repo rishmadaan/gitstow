@@ -4,6 +4,12 @@ All notable changes to gitstow will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **A failed save no longer empties your settings** — if the disk filled up while gitstow was saving `config.yaml`, the file was left empty or cut short, and your workspaces were gone. A save now writes a side file and swaps it in, as `repos.yaml` already did, so a failure keeps the settings you had.
+
 ## [0.10.0] - 2026-11-21
 
 ### Added

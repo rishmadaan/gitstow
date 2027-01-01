@@ -8,6 +8,7 @@ Supports multiple workspaces, each with its own path and layout mode.
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -250,5 +251,9 @@ def save_config(settings: Settings) -> None:
     """
     ensure_app_dirs()
     settings.config_version = CONFIG_VERSION
-    with open(CONFIG_FILE, "w") as f:
+    # Write beside the file, then swap: a save that fails (a full disk) keeps the old settings.
+    target = CONFIG_FILE.resolve()  # a symlinked config.yaml stays a symlink
+    tmp = target.with_name(target.name + ".tmp")
+    with open(tmp, "w") as f:
         yaml.dump(settings.to_dict(), f, default_flow_style=False, sort_keys=False)
+    os.replace(tmp, target)

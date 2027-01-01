@@ -157,6 +157,46 @@ def test_clone_timeout_roundtrip(tmp_path, monkeypatch):
     assert load_config().clone_timeout == 900
 
 
+def test_a_save_that_fails_halfway_keeps_the_old_settings(tmp_path, monkeypatch):
+    """A full disk used to leave config.yaml empty or cut short, which lost every workspace."""
+    from gitstow.core.config import Settings, Workspace, load_config, save_config
+
+    config_file = tmp_path / "config.yaml"
+    monkeypatch.setattr("gitstow.core.config.CONFIG_FILE", config_file)
+    save_config(Settings(workspaces=[Workspace(path="/code", label="work", layout="flat")]))
+    before = config_file.read_bytes()
+
+    def disk_full(data, stream, **kwargs):
+        stream.write("workspaces:\n")
+        raise OSError(28, "No space left on device")
+
+    with monkeypatch.context() as m:
+        m.setattr(yaml, "dump", disk_full)
+        with pytest.raises(OSError):
+            save_config(Settings(workspaces=[Workspace(path="/new", label="new", layout="flat")]))
+
+    assert config_file.read_bytes() == before
+    assert [w.label for w in load_config().workspaces] == ["work"]
+
+
+def test_saving_keeps_a_symlinked_config_a_symlink(tmp_path, monkeypatch):
+    """People keep config.yaml in a dotfiles repo; a save must write through the link."""
+    from gitstow.core.config import Settings, save_config
+
+    real = tmp_path / "dotfiles" / "gitstow.yaml"
+    real.parent.mkdir()
+    real.write_text("clone_timeout: 1\n")
+    link = tmp_path / "config.yaml"
+    try:
+        link.symlink_to(real)
+    except OSError:
+        pytest.skip("this system does not allow symlinks here")
+    monkeypatch.setattr("gitstow.core.config.CONFIG_FILE", link)
+    save_config(Settings(clone_timeout=900))
+    assert link.is_symlink()
+    assert "clone_timeout: 900" in real.read_text()
+
+
 class TestLegacyRootPathMigration:
     """The one place a workspace is created implicitly — and it writes to disk."""
 
