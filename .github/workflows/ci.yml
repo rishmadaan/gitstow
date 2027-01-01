@@ -32,4 +32,6 @@ jobs:
         run: ruff check src/
 
       - name: Test
-        run: pytest --tb=short
+        # The slow real-git sweeps test git's behaviour, not Python's, so they run once
+        # per operating system (on 3.12). Every other test runs on every Python.
+        run: pytest --tb=short --durations=15 ${{ matrix.python-version != '3.12' && '-m "not slow"' || '' }}
