@@ -175,8 +175,7 @@ def onboard(
         "  [cyan]gitstow workspace list[/cyan]           See all workspaces\n"
         "  [cyan]gitstow workspace add <path>[/cyan]     Add a new workspace\n\n"
         "AI integration:\n"
-        "  Your AI tools are configured to manage repos for you.\n"
-        "  Re-run anytime with: [cyan]gitstow setup-ai[/cyan]",
+        "  Set up or check your AI tools anytime: [cyan]gitstow setup-ai[/cyan]",
         border_style="green",
         padding=(1, 2),
     ))

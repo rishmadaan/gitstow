@@ -17,7 +17,10 @@ from pathlib import Path
 import typer
 from beaupy import confirm as bconfirm
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
+
+from gitstow.core.safe_write import replacing
 
 console = Console()
 err_console = Console(stderr=True)
@@ -100,8 +103,12 @@ def setup_ai(
             console.print("  [dim]costing tokens even when you're not managing repos.[/dim]")
             console.print("  [dim]The Claude Code skill has zero overhead when inactive.[/dim]")
             console.print()
-        for tool in mcp_tools:
+        results = [
             _setup_mcp_config(tool["path"], tool["name"], auto=auto, quiet=quiet)
+            for tool in mcp_tools
+        ]
+        if False in results:
+            raise typer.Exit(code=1)
 
     if not quiet:
         console.print("  [bold green]AI setup complete.[/bold green]\n")
@@ -159,8 +166,12 @@ def _setup_claude_code(auto: bool = False, quiet: bool = False) -> None:
             _do_install_skill(quiet=quiet)
 
 
-def _setup_mcp_config(config_path: str, tool_name: str, auto: bool = False, quiet: bool = False) -> None:
-    """Add gitstow MCP server to an AI tool's config."""
+def _setup_mcp_config(config_path: str, tool_name: str, auto: bool = False, quiet: bool = False) -> bool | None:
+    """Add gitstow MCP server to an AI tool's config.
+
+    The file belongs to the other tool: one that cannot be read, or saved, is
+    left exactly as it was, and the answer is False.
+    """
     path = Path(config_path)
 
     # Check if gitstow-mcp is available
@@ -172,17 +183,25 @@ def _setup_mcp_config(config_path: str, tool_name: str, auto: bool = False, quie
         return
 
     # Check if already configured
-    already_configured = False
     existing_config = {}
-    if path.exists():
-        try:
-            existing_config = json.loads(path.read_text())
-            if "mcpServers" in existing_config and "gitstow" in existing_config["mcpServers"]:
-                already_configured = True
-        except (json.JSONDecodeError, KeyError):
-            pass
+    problem = None
+    try:
+        text = path.read_text(encoding="utf-8")
+        existing_config = json.loads(text, object_pairs_hook=_no_repeats) if text.strip() else {}
+    except FileNotFoundError:
+        pass
+    except json.JSONDecodeError as e:
+        problem = f"{e}. gitstow reads plain JSON only: no comments, no trailing commas"
+    except (OSError, ValueError) as e:  # ValueError: a repeated name, or not UTF-8
+        problem = str(e)
+    else:
+        if not isinstance(existing_config, dict) or not isinstance(existing_config.get("mcpServers", {}), dict):
+            problem = "it is not laid out as expected"
+    if problem:
+        _left_alone(tool_name, config_path, mcp_bin, f"could not be read: {problem}")
+        return False
 
-    if already_configured:
+    if "gitstow" in existing_config.get("mcpServers", {}):
         if not quiet:
             console.print(f"  [dim]{tool_name} MCP already configured.[/dim]")
         return
@@ -205,11 +224,43 @@ def _setup_mcp_config(config_path: str, tool_name: str, auto: bool = False, quie
         "command": mcp_bin,
     }
 
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(existing_config, indent=2) + "\n")
+    try:
+        text = json.dumps(existing_config, indent=2, allow_nan=False) + "\n"  # Infinity is not JSON
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with replacing(path) as f:
+            f.write(text)
+    except (OSError, ValueError) as e:
+        _left_alone(tool_name, config_path, mcp_bin, f"could not be saved: {e}")
+        return False
 
     if not quiet:
         console.print(f"  [green]✓[/green] {tool_name} MCP configured ({config_path})")
+
+
+def _no_repeats(pairs: list[tuple[str, object]]) -> dict:
+    """Refuse a name used twice: Python keeps only the last, so saving would drop the first."""
+    names = [name for name, _ in pairs]
+    for name in names:
+        if names.count(name) > 1:
+            raise ValueError(f'"{name}" is in it twice')
+    return dict(pairs)
+
+
+def _left_alone(tool_name: str, config_path: str, mcp_bin: str, problem: str) -> None:
+    """Say, even when quiet, that a tool's settings were not touched, and what to add by hand."""
+    err_console.print(f"  [red]✗[/red] {tool_name}: its settings file {escape(problem)}")
+    err_console.print(f"    Nothing was changed in {escape(config_path)}", soft_wrap=True)
+    err_console.print(
+        '    If gitstow is not in it yet, add this line yourself, inside the { } after "mcpServers" and beside any '
+        "servers already there, with a comma between them:",
+        soft_wrap=True,
+    )
+    err_console.print(f'      "gitstow": {escape(json.dumps({"command": mcp_bin}))}', soft_wrap=True)
+    err_console.print(
+        '    (No "mcpServers" in the file? First add "mcpServers": { } inside the outermost { }, with a comma between '
+        "it and any other setting.)",
+        soft_wrap=True,
+    )
 
 
 # Also make this callable from onboard.py
