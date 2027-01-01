@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ### Fixed
 
 - **A failed save no longer empties your settings** — if the disk filled up while gitstow was saving `config.yaml`, the file was left empty or cut short, and your workspaces were gone. A save now writes a side file and swaps it in, as `repos.yaml` already did, so a failure keeps the settings you had.
+- **`gitstow setup-ai` no longer wipes another tool's settings** — when Claude Desktop's or Cursor's settings file held a comment or a trailing comma, gitstow could not read it and wrote it back with only its own entry, so your other MCP servers were gone. It now leaves a file it cannot read or save exactly as it was, says so with the lines to add by hand, and `setup-ai` ends with an error.
 
 ## [0.10.0] - 2026-11-21
 
