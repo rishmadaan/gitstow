@@ -74,12 +74,20 @@ def cursor(tmp_path, monkeypatch):
     return config, said
 
 
+def run_setup_ai():
+    """Its exit code. Returned, not asserted, so that what is left in the file gets checked first."""
+    try:
+        setup_ai_module.setup_ai(auto=True, quiet=True)
+    except typer.Exit as stopped:
+        return stopped.exit_code
+    return 0
+
+
 def test_setup_ai_adds_gitstow_and_keeps_the_rest(cursor):
     config, _ = cursor
     config.write_text(json.dumps(OTHERS, ensure_ascii=False), encoding="utf-8")
 
-    setup_ai_module.setup_ai(auto=True, quiet=True)
-
+    assert run_setup_ai() == 0
     saved = json.loads(config.read_text(encoding="utf-8"))
     assert saved["mcpServers"].pop("gitstow") == {"command": "/bin/gitstow-mcp"}
     assert saved == OTHERS
@@ -91,18 +99,20 @@ def test_setup_ai_adds_gitstow_and_keeps_the_rest(cursor):
     b'{"mcpServers": {"notes": {"command": "caf\xe9"}}}',  # not UTF-8
     b'[{"command": "notes-mcp"}]',
     b'{"mcpServers": [{"command": "notes-mcp"}]}',
-], ids=["comment", "trailing comma", "not utf-8", "a list", "servers as a list"])
+    b'{"mcpServers": {"notes": {"command": "notes-mcp"}}, "mcpServers": {"mail": {"command": "mail-mcp"}}}',
+    b'{"limit": 1e400}',  # Python reads it as infinity, which JSON cannot hold
+], ids=["comment", "trailing comma", "not utf-8", "a list", "servers as a list", "a name twice", "infinity"])
 def test_setup_ai_leaves_a_file_it_cannot_read_alone(cursor, content):
     """It used to write the file back holding only gitstow, so every other server was gone."""
     config, said = cursor
     config.write_bytes(content)
 
-    with pytest.raises(typer.Exit) as stopped:
-        setup_ai_module.setup_ai(auto=True, quiet=True)
+    code = run_setup_ai()
 
-    assert stopped.value.exit_code == 1
     assert config.read_bytes() == content
+    assert code == 1
     assert "Nothing was changed" in said.getvalue()
+    assert '      "gitstow": {"command": "/bin/gitstow-mcp"}' in said.getvalue()  # pastes beside other servers
 
 
 def test_setup_ai_that_fails_to_save_keeps_the_old_file(cursor):
@@ -115,11 +125,11 @@ def test_setup_ai_that_fails_to_save_keeps_the_old_file(cursor):
     soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
     resource.setrlimit(resource.RLIMIT_FSIZE, (20, hard))
     try:
-        with pytest.raises(typer.Exit):
-            setup_ai_module.setup_ai(auto=True, quiet=True)
+        code = run_setup_ai()
     finally:
         resource.setrlimit(resource.RLIMIT_FSIZE, (soft, hard))
 
     assert config.read_bytes() == before
     assert [p.name for p in config.parent.iterdir()] == ["mcp.json"]  # no side file left behind
+    assert code == 1
     assert "could not be saved" in said.getvalue()
