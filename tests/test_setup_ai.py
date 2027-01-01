@@ -115,6 +115,26 @@ def test_setup_ai_leaves_a_file_it_cannot_read_alone(cursor, content):
     assert '      "gitstow": {"command": "/bin/gitstow-mcp"}' in said.getvalue()  # pastes beside other servers
 
 
+def test_setup_ai_refuses_a_link_the_system_cannot_follow(cursor, tmp_path):
+    """It steps through a removed folder, so it reads as missing, but Python tidies it into a file that exists."""
+    config, _ = cursor
+    real = tmp_path / "dotfiles" / "mcp.json"
+    real.parent.mkdir()
+    real.write_text(json.dumps(OTHERS))
+    before = real.read_bytes()
+    try:
+        config.symlink_to(tmp_path / "dotfiles" / "old" / ".." / "mcp.json")
+    except OSError:
+        pytest.skip("this system does not allow symlinks here")
+    if config.exists():
+        pytest.skip("this system follows such a link")
+
+    code = run_setup_ai()
+
+    assert real.read_bytes() == before
+    assert code == 1
+
+
 def test_setup_ai_that_fails_to_save_keeps_the_old_file(cursor):
     """A real failed write: the system refuses anything past the first 20 bytes, as a full disk would."""
     resource = pytest.importorskip("resource")

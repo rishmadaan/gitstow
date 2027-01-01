@@ -22,7 +22,9 @@ def replacing(path: Path) -> Iterator[TextIO]:
     """
     target = path.resolve()  # a symlinked file stays a symlink
     if target.exists():
-        open(target, "r+").close()  # the swap would get past a read-only file; this refuses it
+        # The swap would get past a read-only file, or a link the system cannot follow: opening the
+        # name as given refuses both. Not `target`: resolve() can make a broken link look sound.
+        open(path, "r+").close()
     fd, tmp = tempfile.mkstemp(dir=target.parent, prefix="gitstow-", suffix=".tmp")
     try:
         with open(fd, "w", encoding="utf-8") as f:

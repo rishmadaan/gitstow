@@ -256,6 +256,9 @@ def _left_alone(tool_name: str, config_path: str, mcp_bin: str, problem: str) ->
         soft_wrap=True,
     )
     err_console.print(f'      "gitstow": {escape(json.dumps({"command": mcp_bin}))}', soft_wrap=True)
+    err_console.print(
+        '    (No "mcpServers" in the file? First add "mcpServers": { } inside the outermost { }.)', soft_wrap=True
+    )
 
 
 # Also make this callable from onboard.py
