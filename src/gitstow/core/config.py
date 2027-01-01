@@ -256,7 +256,9 @@ def save_config(settings: Settings) -> None:
     # Write beside the file, then swap: a save that fails (a full disk) keeps the old settings.
     # Each save gets its own side file, so two at once never write into each other's.
     target = CONFIG_FILE.resolve()  # a symlinked config.yaml stays a symlink
-    fd, tmp = tempfile.mkstemp(dir=target.parent, prefix=f"{target.name}.", suffix=".tmp")
+    if target.exists():
+        open(CONFIG_FILE, "r+").close()  # the swap would get past a read-only file; this refuses it
+    fd, tmp = tempfile.mkstemp(dir=target.parent, prefix="gitstow-", suffix=".tmp")
     try:
         with open(fd, "w") as f:
             yaml.dump(settings.to_dict(), f, default_flow_style=False, sort_keys=False)

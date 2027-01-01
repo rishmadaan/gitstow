@@ -205,6 +205,20 @@ def test_a_save_that_fails_during_another_save_does_not_spoil_it(tmp_path, monke
     assert load_config().clone_timeout == 900
 
 
+def test_a_read_only_config_is_left_alone(tmp_path, monkeypatch):
+    from gitstow.core.config import Settings, save_config
+
+    config_file = tmp_path / "config.yaml"
+    config_file.write_text("clone_timeout: 1  # mine\n")
+    config_file.chmod(0o444)
+    if os.access(config_file, os.W_OK):
+        pytest.skip("this user can write read-only files")
+    monkeypatch.setattr("gitstow.core.config.CONFIG_FILE", config_file)
+    with pytest.raises(PermissionError):
+        save_config(Settings(clone_timeout=900))
+    assert config_file.read_text() == "clone_timeout: 1  # mine\n"
+
+
 def test_saving_keeps_a_symlinked_config_a_symlink(tmp_path, monkeypatch):
     """People keep config.yaml in a dotfiles repo; a save must write through the link."""
     from gitstow.core.config import Settings, save_config
