@@ -122,11 +122,14 @@ def _is_legacy_format(data: dict) -> bool:
     Legacy format has repos directly at the top level, with their
     'remote_url'. New format has workspace labels at the top level, each
     containing a dict of repos. Old only when every entry that holds anything
-    is such a repo: the move to the new format rewrites the whole file.
+    is such a repo, with a repo's fields and no others: the move to the new
+    format rewrites the whole file.
     """
+    fields = {"remote_url", "frozen", "tags", "added", "last_pulled", "last_fetched"}
     filled = [value for value in data.values() if value not in (None, [], {})]
     return bool(filled) and all(
-        isinstance(value, dict) and isinstance(value.get("remote_url"), str) for value in filled
+        isinstance(value, dict) and isinstance(value.get("remote_url"), str) and fields >= value.keys()
+        for value in filled
     )
 
 

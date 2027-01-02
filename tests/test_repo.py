@@ -225,6 +225,8 @@ R = "remote_url: https://x/r"
     f"work:\n  api:\n    {R}\n    tags: [keep]\nx/b:\n  {R}\n",  # an old-format repo pasted into a new file
     f"work:\n  api:\nx/b:\n  {R}\n",
     f"a:\n  remote_url:\nz:\n  b:\n    {R}\n",  # a repo named remote_url
+    f"work:\n  remote_url: https://x/remote_url\n  api:\n    {R}\n    tags: [keep]\n",  # the same, address only
+    "work:\n  remote_url: https://x/remote_url\n  api:\n",
     f"x/b:\nx/a:\n  {R}\n  tags: [keep]\n",  # the old format, one entry empty
     f"api:\n  {R}\n",
     "x/a:\nx/b: {}\n",
@@ -271,6 +273,13 @@ def test_a_file_written_by_0_10_is_saved_unchanged(tmp_path):
     store.load()
     store.save()
     assert path.read_text() == WRITTEN_BY_0_10
+
+
+def test_an_alias_shared_with_a_name_keeps_its_value(tmp_path):
+    path = tmp_path / "repos.yaml"
+    path.write_text("work:\n  label: &off false\n  &n 2048:\n    remote_url: u\n    frozen: *off\n    tags: [*n]\n")
+    repo = RepoStore(path=path).get("2048", workspace="work")
+    assert (repo.frozen, repo.tags) == (False, [2048])
 
 
 def test_entries_with_no_fields_are_named(tmp_path):
