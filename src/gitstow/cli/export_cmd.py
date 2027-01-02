@@ -22,6 +22,7 @@ from gitstow.core.collection_io import (
 from gitstow.core.config import load_config
 from gitstow.core.git import clone as git_clone
 from gitstow.core.repo import Repo, RepoStore
+from gitstow.core.safe_write import replacing
 
 export_app = typer.Typer(
     help="Export and import repo collections.",
@@ -109,7 +110,12 @@ def export_collection(
         content = yaml.dump(data, default_flow_style=False, sort_keys=False)
 
     if output:
-        Path(output).write_text(content)
+        target = Path(output)
+        if target.is_file():
+            with replacing(target) as f:  # a save that fails keeps the older export
+                f.write(content)
+        else:
+            target.write_text(content, encoding="utf-8")
         console.print(f"  [green]✓[/green] Exported {len(repos)} repos to {output}")
     else:
         sys.stdout.write(content)

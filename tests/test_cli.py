@@ -1472,6 +1472,40 @@ class TestRemoveContainment:
         assert repos_file.read_text() == text  # set aside, kept verbatim
 
 
+class TestExportOverAnOlderFile:
+    def _export(self, tmp_path, monkeypatch, limit=None):
+        """Export one repo over old.yaml; with a limit, writes past that many bytes fail, as on a full disk."""
+        from gitstow.core.repo import Repo, RepoStore
+
+        monkeypatch.setattr("gitstow.core.config.CONFIG_FILE", tmp_path / "config.yaml")
+        monkeypatch.setattr("gitstow.core.paths.REPOS_FILE", tmp_path / "repos.yaml")
+        RepoStore(path=tmp_path / "repos.yaml").add(Repo(owner="a", name="one", remote_url="https://x/a/one", workspace="ws"))
+        target = tmp_path / "out" / "old.yaml"
+        target.parent.mkdir()
+        target.write_text("the older export\n")
+        args = ["collection", "export", "-o", str(target)]
+        if limit is None:
+            return target, CliRunner().invoke(app, args)
+        resource = pytest.importorskip("resource")
+        soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (limit, hard))
+        try:
+            return target, CliRunner().invoke(app, args)
+        finally:
+            resource.setrlimit(resource.RLIMIT_FSIZE, (soft, hard))
+
+    def test_it_is_replaced(self, tmp_path, monkeypatch):
+        target, result = self._export(tmp_path, monkeypatch)
+        assert result.exit_code == 0
+        assert "https://x/a/one" in target.read_text()
+
+    def test_a_failed_export_keeps_it(self, tmp_path, monkeypatch):
+        target, result = self._export(tmp_path, monkeypatch, limit=20)
+        assert target.read_text() == "the older export\n"
+        assert [p.name for p in target.parent.iterdir()] == ["old.yaml"]
+        assert result.exit_code != 0
+
+
 class TestOrphanedWorkspaceRecords:
     """Repos tracked under a workspace label that is no longer in config."""
 

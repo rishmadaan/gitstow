@@ -186,6 +186,45 @@ def test_a_name_listed_twice_is_refused_not_dropped(tmp_path, content, name):
     assert f'"{name}" is listed twice' in str(error)
 
 
+def test_an_entry_with_no_fields_is_kept_and_named(tmp_path):
+    """It was skipped on reading, and the next save erased it."""
+    path = tmp_path / "repos.yaml"
+    path.write_text("work:\n  a:\n  b: https://x/b\n  c:\n    remote_url: u\n")
+
+    store = RepoStore(path=path)
+    store.add(Repo(owner="", name="d", remote_url="u4", workspace="work"))
+
+    saved = yaml.safe_load(path.read_text())["work"]
+    assert (saved["a"], saved["b"]) == (None, "https://x/b")
+    assert set(saved) == {"a", "b", "c", "d"}
+    assert store.rejected() == [("work", "a"), ("work", "b")]
+
+    store.add(Repo(owner="", name="a", remote_url="u1", workspace="work"))  # now added for real
+    assert RepoStore(path=path).get("a", workspace="work").remote_url == "u1"
+
+
+def test_an_empty_entry_survives_the_move_to_the_new_format(tmp_path):
+    path = tmp_path / "repos.yaml"
+    path.write_text("x/a:\n  remote_url: u\nx/b:\n")
+    RepoStore(path=path).load()
+    assert yaml.safe_load(path.read_text())["oss"]["x/b"] is None
+
+
+def test_a_workspace_that_is_a_list_is_refused_not_dropped(tmp_path):
+    path = tmp_path / "repos.yaml"
+    content = "old:\n- a\n- b\nwork:\n  c:\n    remote_url: u\n"
+    path.write_text(content)
+
+    error = None
+    try:
+        RepoStore(path=path).add(Repo(owner="", name="d", remote_url="u4", workspace="work"))
+    except TypeError as e:
+        error = str(e)
+
+    assert path.read_text() == content
+    assert '"old" does not list its repos by name' in str(error)
+
+
 class TestBulkWrites:
     def test_bulk_writes_once(self, tmp_repos_file, monkeypatch):
         from gitstow.core.repo import Repo, RepoStore

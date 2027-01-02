@@ -156,7 +156,8 @@ class RepoStore:
     def __init__(self, path: Path | None = None):
         self._path = path or get_repos_file()
         self._repos: dict[str, Repo] = {}  # keyed by global_key (workspace:key)
-        # Records whose key is not a safe folder path: hidden from every command,
+        # Records gitstow cannot use (the key is not a safe folder path, or the entry
+        # has no fields under it): hidden from every command,
         # written back verbatim (nothing lost), named by `gitstow doctor`.
         self._rejected: dict[str, dict[str, object]] = {}
         self._loaded = False
@@ -180,23 +181,28 @@ class RepoStore:
         if _is_legacy_format(data):
             # Legacy flat format — wrap under "oss" workspace and re-save
             for key, repo_data in data.items():
-                if isinstance(repo_data, dict):
-                    self._load_one("oss", key, repo_data)
+                self._load_one("oss", key, repo_data)
             self._loaded = True
             self._write()  # migrate to new format on disk (atomic; lock-free is fine here)
             return
 
         # New nested format: {workspace_label: {repo_key: repo_data}}
         for ws_label, ws_repos in data.items():
+            if ws_repos is None:
+                continue  # a label with nothing under it: nothing to keep
             if not isinstance(ws_repos, dict):
-                continue
+                raise TypeError(
+                    f'In {self._path}, "{ws_label}" does not list its repos by name. Correct it, then run gitstow again.'
+                )
             for key, repo_data in ws_repos.items():
-                if isinstance(repo_data, dict):
-                    self._load_one(ws_label, key, repo_data)
+                self._load_one(ws_label, key, repo_data)
 
         self._loaded = True
 
-    def _load_one(self, ws_label: str, key: object, repo_data: dict) -> None:
+    def _load_one(self, ws_label: str, key: object, repo_data: object) -> None:
+        if not isinstance(repo_data, dict):  # nothing filled in, or only an address
+            self._rejected.setdefault(ws_label, {})[key] = repo_data
+            return
         try:
             repo = Repo.from_dict(str(key), repo_data, workspace=ws_label)
         except ValueError:
@@ -205,7 +211,7 @@ class RepoStore:
         self._repos[repo.global_key] = repo
 
     def rejected(self) -> list[tuple[str, str]]:
-        """(workspace, key) of every record set aside because its key is not a safe folder path."""
+        """(workspace, key) of every record set aside on load: gitstow cannot use it."""
         self._ensure_loaded()
         return sorted((ws, str(key)) for ws, entries in self._rejected.items() for key in entries)
 
@@ -225,7 +231,7 @@ class RepoStore:
             by_workspace[ws][repo.key] = repo.to_dict()
         for ws, entries in self._rejected.items():
             ws_entries = by_workspace.setdefault(ws, {})
-            ws_entries.update(entries)
+            ws_entries = {**entries, **ws_entries}  # a repo added since under the same name wins
             by_workspace[ws] = {k: ws_entries[k] for k in sorted(ws_entries, key=str)}
 
         data = {k: by_workspace[k] for k in sorted(by_workspace)}
