@@ -234,6 +234,15 @@ def test_two_workspaces_with_one_label_are_refused(tmp_path, monkeypatch):
     assert 'two workspaces labelled "work"' in str(result.exception)
 
 
+def test_a_label_typed_as_a_number_still_finds_its_repos(tmp_path, monkeypatch):
+    """Read as a number, it matched no record, so `workspace remove` cleared them as left over."""
+    from gitstow.core.config import load_config
+
+    (tmp_path / "config.yaml").write_text("workspaces:\n- {path: /one, label: 001}\n- {path: /two, label: true}\n")
+    monkeypatch.setattr("gitstow.core.config.CONFIG_FILE", tmp_path / "config.yaml")
+    assert [w.label for w in load_config().workspaces] == ["001", "true"]
+
+
 def test_a_read_only_config_is_left_alone(tmp_path, monkeypatch):
     from gitstow.core.config import Settings, save_config
 

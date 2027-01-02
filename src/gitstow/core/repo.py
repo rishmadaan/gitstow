@@ -119,14 +119,14 @@ def inside_workspace(path: Path, workspace_root: Path) -> bool:
 def _is_legacy_format(data: dict) -> bool:
     """Detect old flat repos.yaml format (pre-workspace).
 
-    Legacy format has repo keys (containing '/') directly at the top level
-    with 'remote_url' in their values. New format has workspace labels at
-    the top level, each containing a dict of repos. Every entry is looked at:
-    any one of them can be empty.
+    Legacy format has repos directly at the top level, with their
+    'remote_url'. New format has workspace labels at the top level, each
+    containing a dict of repos. Old only when every entry that holds anything
+    is such a repo: the move to the new format rewrites the whole file.
     """
-    return any(
-        "/" in str(key) and isinstance(value, dict) and "remote_url" in value
-        for key, value in data.items()
+    filled = [value for value in data.values() if value not in (None, [], {})]
+    return bool(filled) and all(
+        isinstance(value, dict) and isinstance(value.get("remote_url"), str) for value in filled
     )
 
 
@@ -175,6 +175,8 @@ class RepoStore:
 
         with open(self._path) as f:
             data = read_yaml(f) or {}
+        if not isinstance(data, dict):
+            raise TypeError(f"{self._path} does not list workspaces by name. Correct it, then run gitstow again.")
 
         if _is_legacy_format(data):
             # Legacy flat format — wrap under "oss" workspace and re-save
@@ -186,7 +188,7 @@ class RepoStore:
 
         # New nested format: {workspace_label: {repo_key: repo_data}}
         for ws_label, ws_repos in data.items():
-            if not ws_repos:
+            if ws_repos in (None, [], {}):
                 self._rejected.setdefault(ws_label, {})  # nothing under it: keep the name
                 continue
             if not isinstance(ws_repos, dict):
@@ -230,11 +232,10 @@ class RepoStore:
             by_workspace[ws][repo.key] = repo.to_dict()
         for ws, entries in self._rejected.items():
             ws_entries = by_workspace.setdefault(ws, {})
-            # A repo added since under the same name wins. As text: YAML reads `123:` as a number.
-            ws_entries |= {k: v for k, v in entries.items() if str(k) not in ws_entries}
+            ws_entries = {**entries, **ws_entries}  # a repo added since under the same name wins
             by_workspace[ws] = {k: ws_entries[k] for k in sorted(ws_entries, key=str)}
 
-        data = {k: by_workspace[k] for k in sorted(by_workspace, key=str)}
+        data = {k: by_workspace[k] for k in sorted(by_workspace)}
         tmp = self._path.with_name(self._path.name + ".tmp")
         with open(tmp, "w") as f:
             yaml.dump(data, f, default_flow_style=False, sort_keys=False)

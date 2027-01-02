@@ -179,7 +179,7 @@ def doctor(
             f"Delete {'each entry' if len(set_aside) != 1 else 'the entry'} there, then add the repo "
             "again with 'gitstow add <url>' "
             "(or 'gitstow workspace scan <label>' for a folder already on disk). "
-            "For an entry with no fields, adding the repo is enough.[/dim]"
+            "An entry with no fields can stay: adding the repo fills it in.[/dim]"
         )
 
     # 4. SSH connectivity hint

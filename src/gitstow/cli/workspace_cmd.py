@@ -164,27 +164,24 @@ def workspace_remove(
 
     # A repos.yaml gitstow cannot read must stop this before anything is removed: with the workspace
     # already gone, trying again would clear the repo records instead of keeping them.
-    RepoStore().list_all()
+    store = RepoStore()
+    remaining = len(store.list_by_workspace(label))
     settings.workspaces = [w for w in settings.workspaces if w.label != label]
     save_config(settings)
 
     if not keep_repos:
-        store = RepoStore()
         # One locked read-modify-write for the whole batch, not N of them.
         with store.bulk():
             repos = store.list_by_workspace(label)  # re-list under the lock
             for repo in repos:
                 store.remove(repo.key, workspace=label)
         console.print(f"  [yellow]○[/yellow] Untracked {len(repos)} repos from [bold]{label}[/bold]")
-    else:
-        store = RepoStore()
-        remaining = len(store.list_by_workspace(label))
-        if remaining:
-            console.print(
-                f"  [yellow]⚠ {remaining} repos remain tracked under '{label}' and are now invisible "
-                f"to list/status.[/yellow] Re-add the workspace to see them, or re-run with "
-                f"[bold]--untrack-repos[/bold]."
-            )
+    elif remaining:
+        console.print(
+            f"  [yellow]⚠ {remaining} repos remain tracked under '{label}' and are now invisible "
+            f"to list/status.[/yellow] Re-add the workspace to see them, or re-run with "
+            f"[bold]--untrack-repos[/bold]."
+        )
 
     console.print(f"  [green]✓[/green] Workspace [bold]{label}[/bold] removed")
     # The last workspace may go — say what the now-empty config needs next.

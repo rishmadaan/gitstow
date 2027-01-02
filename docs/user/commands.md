@@ -702,7 +702,7 @@ gitstow doctor
 gitstow doctor --json
 ```
 
-It also lists any repos.yaml entry that was set aside (`set_aside_records` in `--json`): a key that is not a safe folder path inside its workspace, such as `../outside` or an absolute path, which versions before 0.9.0 accepted; or one with no fields filled in under it. Every command ignores such an entry and gitstow keeps it in repos.yaml; delete it there, then add the repo again (`gitstow add <url>`, or `gitstow workspace scan <label>` for a folder already on disk). For an entry with no fields, adding the repo is enough. While any entry is set aside, `gitstow list` and `gitstow status` print a one-line reminder on stderr (not with `--json` or `--quiet`).
+It also lists any repos.yaml entry that was set aside (`set_aside_records` in `--json`): a key that is not a safe folder path inside its workspace, such as `../outside` or an absolute path, which versions before 0.9.0 accepted; or one with no fields filled in under it. Every command ignores such an entry and gitstow keeps it in repos.yaml; delete it there, then add the repo again (`gitstow add <url>`, or `gitstow workspace scan <label>` for a folder already on disk). An entry with no fields can stay: adding the repo fills it in. While any entry is set aside, `gitstow list` and `gitstow status` print a one-line reminder on stderr (not with `--json` or `--quiet`).
 
 ### `gitstow install-skill`
 
