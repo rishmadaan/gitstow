@@ -186,6 +186,108 @@ def test_a_name_listed_twice_is_refused_not_dropped(tmp_path, content, name):
     assert f'"{name}" is listed twice' in str(error)
 
 
+def _names_and_values(data, path=()):
+    """Every (names down to it, value) in a repos.yaml, names as text; an empty value counts as nothing."""
+    for name, value in (data or {}).items():
+        if isinstance(value, dict) and value:
+            yield from _names_and_values(value, (*path, name))
+        else:
+            yield (*path, name), value or None
+
+
+WRITTEN_BY_0_10 = """\
+'2048':
+  '001':
+    remote_url: https://x/001
+    frozen: false
+    tags:
+    - keep
+    added: '2026-11-21'
+    last_pulled: ''
+    last_fetched: ''
+  'true':
+    remote_url: https://x/true
+    frozen: true
+    tags: []
+    added: ''
+    last_pulled: ''
+    last_fetched: ''
+"""
+R = "remote_url: https://x/r"
+
+
+@pytest.mark.parametrize("content", [
+    WRITTEN_BY_0_10,
+    f"work:\n  a:\n  b: https://x/b\n  e: {{}}\n  c:\n    {R}\n    tags: [keep]\n",
+    f"work:\n  123:\n  001: https://x/001\n  true:\n  null:\n  yes: https://x/yes\n  c:\n    {R}\n",
+    f"2048:\nwork:\n  a:\n3000:\n  b:\n  c:\n    {R}\n",
+    f"old: []\nnone: {{}}\nwork:\n  c:\n    {R}\n",
+    f"work:\n  api:\n    {R}\n    tags: [keep]\nx/b:\n  {R}\n",  # an old-format repo pasted into a new file
+    f"work:\n  api:\nx/b:\n  {R}\n",
+    f"a:\n  remote_url:\nz:\n  b:\n    {R}\n",  # a repo named remote_url
+    f"work:\n  remote_url: https://x/remote_url\n  api:\n    {R}\n    tags: [keep]\n",  # the same, address only
+    "work:\n  remote_url: https://x/remote_url\n  api:\n",
+    f"x/b:\nx/a:\n  {R}\n  tags: [keep]\n",  # the old format, one entry empty
+    f"api:\n  {R}\n",
+    "x/a:\nx/b: {}\n",
+    f"old:\n- a\nwork:\n  c:\n    {R}\n",  # from here on: refused
+    f"old: off\nwork:\n  c:\n    {R}\n",
+    f"old: 0\nwork:\n  c:\n    {R}\n",
+    "x/a: https://x/a\n",
+    "- work\n",
+])
+@pytest.mark.parametrize("add", ["work/new", "work/a", "work/123", "work/1", "work/true", "2048/new", "2048/001"])
+def test_a_hand_edited_file_is_refused_or_kept_whole(tmp_path, content, add):
+    """Whatever was typed: the file is left alone with an error, or everything in it is still there after a save."""
+    path = tmp_path / "repos.yaml"
+    path.write_text(content)
+    workspace, name = add.split("/")
+
+    try:
+        RepoStore(path=path).add(Repo(owner="", name=name, remote_url="https://x/new", workspace=workspace))
+    except TypeError:
+        assert path.read_text() == content
+        return
+
+    def read():
+        return yaml.load(path.read_text(), Loader=yaml.BaseLoader)  # names and values as the text typed
+
+    before = dict(_names_and_values(yaml.load(content, Loader=yaml.BaseLoader)))
+    after = dict(_names_and_values(read()))
+    for names, value in before.items():
+        if names[:2] == (workspace, name) or names == (workspace,):
+            continue  # filled in, or replaced, by the repo just added
+        places = [names, ("oss", *names)]  # the second: moved from the old format
+        assert any(after.get(p, "gone") == value or (value is None and any(a[:len(p)] == p for a in after)) for p in places), names
+    again = RepoStore(path=path)
+    assert again.get(name, workspace=workspace).remote_url == "https://x/new"
+    saved = path.read_text()
+    again.save()
+    assert path.read_text() == saved
+
+
+def test_a_file_written_by_0_10_is_saved_unchanged(tmp_path):
+    path = tmp_path / "repos.yaml"
+    path.write_text(WRITTEN_BY_0_10)
+    store = RepoStore(path=path)
+    store.load()
+    store.save()
+    assert path.read_text() == WRITTEN_BY_0_10
+
+
+def test_an_alias_shared_with_a_name_keeps_its_value(tmp_path):
+    path = tmp_path / "repos.yaml"
+    path.write_text("work:\n  label: &off false\n  &n 2048:\n    remote_url: u\n    frozen: *off\n    tags: [*n]\n")
+    repo = RepoStore(path=path).get("2048", workspace="work")
+    assert (repo.frozen, repo.tags) == (False, [2048])
+
+
+def test_entries_with_no_fields_are_named(tmp_path):
+    path = tmp_path / "repos.yaml"
+    path.write_text("work:\n  a:\n  b: https://x/b\n  e: {}\n  c:\n    remote_url: u\n2048:\n  d:\n")
+    assert RepoStore(path=path).rejected() == [("2048", "d"), ("work", "a"), ("work", "b"), ("work", "e")]
+
+
 class TestBulkWrites:
     def test_bulk_writes_once(self, tmp_repos_file, monkeypatch):
         from gitstow.core.repo import Repo, RepoStore

@@ -93,7 +93,7 @@ def doctor(
             orphaned_ws[label] = count
     checks["orphaned_workspaces"] = orphaned_ws
 
-    # 5. Records set aside on load: a key that is not a safe folder path in its workspace
+    # 5. Records set aside on load: a key that is not a safe folder path in its workspace, or no fields
     set_aside = store.rejected()
     checks["set_aside_records"] = [{"workspace": ws, "key": key} for ws, key in set_aside]
 
@@ -169,7 +169,8 @@ def doctor(
 
     if set_aside:
         console.print(f"\n     [yellow]⚠ {len(set_aside)} repos.yaml entr{'ies' if len(set_aside) != 1 else 'y'} "
-                      "set aside (key is not a safe folder path inside its workspace; every command ignores "
+                      "set aside (the key is not a safe folder path inside its workspace, or no fields are filled in "
+                      "under it; every command ignores "
                       f"{'them' if len(set_aside) != 1 else 'it'}):[/yellow]")
         for label, key in set_aside:
             console.print(f"       {escape(f'[{label}]')} {escape(repr(key))}")
@@ -177,7 +178,8 @@ def doctor(
             f"       [dim]gitstow keeps {'them' if len(set_aside) != 1 else 'it'} unchanged in {escape(str(repos_file))}. "
             f"Delete {'each entry' if len(set_aside) != 1 else 'the entry'} there, then add the repo "
             "again with 'gitstow add <url>' "
-            "(or 'gitstow workspace scan <label>' for a folder already on disk).[/dim]"
+            "(or 'gitstow workspace scan <label>' for a folder already on disk). "
+            "An entry with no fields can stay: adding the repo fills it in.[/dim]"
         )
 
     # 4. SSH connectivity hint

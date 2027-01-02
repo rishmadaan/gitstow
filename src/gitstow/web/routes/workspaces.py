@@ -23,10 +23,12 @@ def _ws_slot(label: str, sorted_labels: list[str]) -> int:
         return 1
 
 
-def _list_workspaces_context(error: str | None = None, notice: str | None = None) -> dict:
+def _list_workspaces_context(
+    error: str | None = None, notice: str | None = None, store: RepoStore | None = None,
+) -> dict:
     """Build the context for rendering the workspaces page."""
     settings = load_config()
-    store = RepoStore()
+    store = store or RepoStore()
     workspaces = settings.get_workspaces()
     sorted_labels = sorted(w.label for w in workspaces)
 
@@ -113,12 +115,13 @@ async def remove_workspace(label: str, request: Request):
         )
         return render(request, "workspaces.html", page="workspaces", **ctx)
 
+    remaining = len(store.list_by_workspace(label))  # read first, and once: see `workspace remove`
     settings.workspaces = [w for w in settings.workspaces if w.label != label]
     save_config(settings)
 
-    remaining = len(store.list_by_workspace(label))
     if remaining:
         ctx = _list_workspaces_context(
+            store=store,
             notice=f"Workspace '{label}' removed. {remaining} repo "
             f"record{'s' if remaining != 1 else ''} remain tracked under it — "
             f"clear them below, or re-add the workspace to keep them."
