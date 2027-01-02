@@ -162,6 +162,9 @@ def workspace_remove(
         )
         return
 
+    # A repos.yaml gitstow cannot read must stop this before anything is removed: with the workspace
+    # already gone, trying again would clear the repo records instead of keeping them.
+    RepoStore().list_all()
     settings.workspaces = [w for w in settings.workspaces if w.label != label]
     save_config(settings)
 

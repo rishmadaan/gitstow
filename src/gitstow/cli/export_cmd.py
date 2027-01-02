@@ -112,10 +112,11 @@ def export_collection(
     if output:
         target = Path(output)
         if target.is_file():
-            with replacing(target) as f:  # a save that fails keeps the older export
+            # A save that fails keeps the older export. The system's encoding, which import reads with.
+            with replacing(target, encoding=None) as f:
                 f.write(content)
         else:
-            target.write_text(content, encoding="utf-8")
+            target.write_text(content)
         console.print(f"  [green]✓[/green] Exported {len(repos)} repos to {output}")
     else:
         sys.stdout.write(content)

@@ -15,7 +15,7 @@ from typing import TextIO
 
 
 @contextlib.contextmanager
-def replacing(path: Path) -> Iterator[TextIO]:
+def replacing(path: Path, encoding: str | None = "utf-8") -> Iterator[TextIO]:
     """Write beside the file, then swap: a save that fails (a full disk) keeps the old contents.
 
     Each save gets its own side file, so two at once never write into each other's.
@@ -27,7 +27,7 @@ def replacing(path: Path) -> Iterator[TextIO]:
         open(path, "r+").close()
     fd, tmp = tempfile.mkstemp(dir=target.parent, prefix="gitstow-", suffix=".tmp")
     try:
-        with open(fd, "w", encoding="utf-8") as f:
+        with open(fd, "w", encoding=encoding) as f:
             yield f
         if target.exists():
             shutil.copymode(target, tmp)

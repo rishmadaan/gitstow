@@ -790,6 +790,15 @@ class TestWorkspaces:
         r = client.post("/workspaces/test-ws/remove", follow_redirects=False)
         assert r.status_code == 303
 
+    def test_remove_stopped_by_an_unreadable_repos_file_keeps_the_workspace(self, client, configured):
+        from gitstow.core.config import load_config
+        from gitstow.core.paths import get_repos_file
+
+        get_repos_file().write_text("old:\n- x\n")
+        with pytest.raises(TypeError):
+            client.post("/workspaces/test-ws/remove")
+        assert load_config().get_workspace("test-ws") is not None
+
     def test_remove_unknown(self, client, configured):
         r = client.post("/workspaces/ghost/remove")
         assert r.status_code == 404

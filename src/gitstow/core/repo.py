@@ -121,15 +121,13 @@ def _is_legacy_format(data: dict) -> bool:
 
     Legacy format has repo keys (containing '/') directly at the top level
     with 'remote_url' in their values. New format has workspace labels at
-    the top level, each containing a dict of repos.
+    the top level, each containing a dict of repos. Every entry is looked at:
+    any one of them can be empty.
     """
-    if not data:
-        return False
-    for value in data.values():
-        if isinstance(value, dict) and "remote_url" in value:
-            return True
-        break  # Only need to check the first entry
-    return False
+    return any(
+        "/" in str(key) and isinstance(value, dict) and "remote_url" in value
+        for key, value in data.items()
+    )
 
 
 # Every add surface answers a tracked record whose folder is gone with this; `remove`
@@ -188,8 +186,9 @@ class RepoStore:
 
         # New nested format: {workspace_label: {repo_key: repo_data}}
         for ws_label, ws_repos in data.items():
-            if ws_repos is None:
-                continue  # a label with nothing under it: nothing to keep
+            if not ws_repos:
+                self._rejected.setdefault(ws_label, {})  # nothing under it: keep the name
+                continue
             if not isinstance(ws_repos, dict):
                 raise TypeError(
                     f'In {self._path}, "{ws_label}" does not list its repos by name. Correct it, then run gitstow again.'
@@ -200,7 +199,7 @@ class RepoStore:
         self._loaded = True
 
     def _load_one(self, ws_label: str, key: object, repo_data: object) -> None:
-        if not isinstance(repo_data, dict):  # nothing filled in, or only an address
+        if not repo_data or not isinstance(repo_data, dict):  # nothing filled in, or only an address
             self._rejected.setdefault(ws_label, {})[key] = repo_data
             return
         try:
@@ -231,10 +230,11 @@ class RepoStore:
             by_workspace[ws][repo.key] = repo.to_dict()
         for ws, entries in self._rejected.items():
             ws_entries = by_workspace.setdefault(ws, {})
-            ws_entries = {**entries, **ws_entries}  # a repo added since under the same name wins
+            # A repo added since under the same name wins. As text: YAML reads `123:` as a number.
+            ws_entries |= {k: v for k, v in entries.items() if str(k) not in ws_entries}
             by_workspace[ws] = {k: ws_entries[k] for k in sorted(ws_entries, key=str)}
 
-        data = {k: by_workspace[k] for k in sorted(by_workspace)}
+        data = {k: by_workspace[k] for k in sorted(by_workspace, key=str)}
         tmp = self._path.with_name(self._path.name + ".tmp")
         with open(tmp, "w") as f:
             yaml.dump(data, f, default_flow_style=False, sort_keys=False)

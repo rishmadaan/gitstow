@@ -113,6 +113,7 @@ async def remove_workspace(label: str, request: Request):
         )
         return render(request, "workspaces.html", page="workspaces", **ctx)
 
+    store.list_all()  # stops here when repos.yaml cannot be read (see `workspace remove`)
     settings.workspaces = [w for w in settings.workspaces if w.label != label]
     save_config(settings)
 

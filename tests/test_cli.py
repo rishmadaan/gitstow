@@ -1557,6 +1557,24 @@ class TestOrphanedWorkspaceRecords:
         assert store.list_by_workspace("gone") == []
         assert store.get("anthropic/claude-code", workspace="oss") is not None
 
+    def test_workspace_remove_stopped_by_an_unreadable_repos_file_keeps_the_records(self, tmp_path, monkeypatch):
+        """The workspace went first, so the same command, tried again, cleared the records it should keep."""
+        from gitstow.core.config import Settings, Workspace, load_config, save_config
+        from gitstow.core.repo import RepoStore
+
+        monkeypatch.setattr("gitstow.core.config.CONFIG_FILE", tmp_path / "config.yaml")
+        repos_file = tmp_path / "repos.yaml"
+        monkeypatch.setattr("gitstow.core.paths.REPOS_FILE", repos_file)
+        save_config(Settings(workspaces=[Workspace(path=str(tmp_path), label="work", layout="flat")]))
+        good = "work:\n  a:\n    remote_url: u\n    tags: [keep-me]\n"
+        repos_file.write_text(good + "old:\n- x\n")
+
+        assert CliRunner().invoke(app, ["workspace", "remove", "work"]).exit_code != 0
+        assert [w.label for w in load_config().workspaces] == ["work"]
+        repos_file.write_text(good)  # corrected by hand, then tried again
+        assert CliRunner().invoke(app, ["workspace", "remove", "work"]).exit_code == 0
+        assert RepoStore(path=repos_file).get("a", workspace="work").tags == ["keep-me"]
+
     def test_workspace_remove_unknown_label_still_errors(self, tmp_path, monkeypatch):
         from typer.testing import CliRunner
         from gitstow.cli.main import app

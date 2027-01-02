@@ -189,15 +189,15 @@ def test_a_name_listed_twice_is_refused_not_dropped(tmp_path, content, name):
 def test_an_entry_with_no_fields_is_kept_and_named(tmp_path):
     """It was skipped on reading, and the next save erased it."""
     path = tmp_path / "repos.yaml"
-    path.write_text("work:\n  a:\n  b: https://x/b\n  c:\n    remote_url: u\n")
+    path.write_text("work:\n  a:\n  b: https://x/b\n  e: {}\n  c:\n    remote_url: u\n")
 
     store = RepoStore(path=path)
     store.add(Repo(owner="", name="d", remote_url="u4", workspace="work"))
 
     saved = yaml.safe_load(path.read_text())["work"]
-    assert (saved["a"], saved["b"]) == (None, "https://x/b")
-    assert set(saved) == {"a", "b", "c", "d"}
-    assert store.rejected() == [("work", "a"), ("work", "b")]
+    assert (saved["a"], saved["b"], saved["e"]) == (None, "https://x/b", {})
+    assert set(saved) == {"a", "b", "c", "d", "e"}
+    assert store.rejected() == [("work", "a"), ("work", "b"), ("work", "e")]
 
     store.add(Repo(owner="", name="a", remote_url="u1", workspace="work"))  # now added for real
     assert RepoStore(path=path).get("a", workspace="work").remote_url == "u1"
@@ -205,9 +205,27 @@ def test_an_entry_with_no_fields_is_kept_and_named(tmp_path):
 
 def test_an_empty_entry_survives_the_move_to_the_new_format(tmp_path):
     path = tmp_path / "repos.yaml"
-    path.write_text("x/a:\n  remote_url: u\nx/b:\n")
+    path.write_text("x/b:\nx/a:\n  remote_url: u\n")  # the empty one first: the format is judged by all of them
     RepoStore(path=path).load()
-    assert yaml.safe_load(path.read_text())["oss"]["x/b"] is None
+    saved = yaml.safe_load(path.read_text())["oss"]
+    assert saved["x/b"] is None
+    assert saved["x/a"]["remote_url"] == "u"
+
+
+def test_a_repo_named_remote_url_does_not_make_the_file_look_old(tmp_path):
+    path = tmp_path / "repos.yaml"
+    path.write_text("a:\n  remote_url:\nz:\n  b:\n    remote_url: u\n")
+    assert RepoStore(path=path).get("b", workspace="z").remote_url == "u"
+    assert set(yaml.safe_load(path.read_text())) == {"a", "z"}
+
+
+def test_an_empty_entry_with_a_number_for_a_name_gives_way_to_the_real_repo(tmp_path):
+    """YAML reads `123:` as a number; both used to be written, and the next command refused the file."""
+    path = tmp_path / "repos.yaml"
+    path.write_text("work:\n  123:\n2048:\n")
+    RepoStore(path=path).add(Repo(owner="", name="123", remote_url="u", workspace="work"))
+    assert RepoStore(path=path).get("123", workspace="work").remote_url == "u"
+    assert 2048 in yaml.safe_load(path.read_text())  # an empty workspace keeps its name
 
 
 def test_a_workspace_that_is_a_list_is_refused_not_dropped(tmp_path):
